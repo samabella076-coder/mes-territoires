@@ -70,9 +70,16 @@ button, input, textarea { font-family:inherit; font-size:16px; }
 #blocBtn.on { background:var(--gold); color:#111; }
 .fsfloat { position:absolute; right:10px; top:10px; z-index:3; width:44px; height:44px; border:0; border-radius:22px; background:rgba(20,20,20,.82); display:flex; align-items:center; justify-content:center; padding:0; }
 body.fs .appbar { display:none !important; }
+body.fs #mapScreen .tabs { position:absolute; top:0; left:0; right:0; z-index:40; display:flex !important; padding-top:env(safe-area-inset-top); }
+body.fs #mapScreen .done { display:none !important; }
+body.fs .planview.on, body.fs .mapwrap.on { position:absolute; inset:0; height:100%; width:100%; z-index:6; }
+body.fs .fondbar, body.fs .blocbar { position:absolute; left:8px; right:8px; z-index:40; display:flex !important; }
+body.fs .blocbar { bottom:calc(8px + env(safe-area-inset-bottom)); }
+body.fs .fondbar { bottom:calc(62px + env(safe-area-inset-bottom)); }
 body.fs .planview { background:#000; }
 body.fs .planview img { background:#000; }
 body.fs .zoomfloat button, body.fs .sidebox button, body.fs .fsfloat { background:rgba(70,70,70,.92); color:#fff; box-shadow:0 0 0 1px #777; }
+body.fs .sidebox, body.fs .fsfloat { top:calc(58px + env(safe-area-inset-top)); }
 .done { flex:none; display:block; width:calc(100% - 24px); margin:8px 12px 12px; position:relative; }
 .toast {
   position:fixed; left:50%; bottom:24px; transform:translateX(-50%);
