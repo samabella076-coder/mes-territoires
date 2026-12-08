@@ -1,0 +1,813 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Mes territoires">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<title>Mes territoires</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root { --bg:#000; --header:#242424; --gold:#e6b325; --muted:#9e9e9e; --line:#2f2f2f; --green:#43a047; }
+* { box-sizing:border-box; margin:0; padding:0; -webkit-tap-highlight-color:transparent; }
+html, body { background:var(--bg); color:#fff; font-family:Roboto, "Segoe UI", system-ui, sans-serif; min-height:100%; }
+button, input, textarea { font-family:inherit; font-size:16px; }
+.appbar { position:sticky; top:0; z-index:40; background:var(--header); display:flex; align-items:center; min-height:64px; padding:max(8px, env(safe-area-inset-top)) 8px 10px; gap:4px; }
+.appbar .titles { flex:1; min-width:0; }
+.appbar h1 { font-size:20px; font-weight:500; }
+.appbar .sub { color:#cfcfcf; font-size:13px; margin-top:2px; }
+.ib { width:42px; height:42px; border:0; background:transparent; color:var(--gold); font-size:22px; border-radius:50%; }
+.screen { display:none; padding-bottom:24px; }
+.screen.on { display:block; }
+.note { margin:16px; padding:14px 16px; background:#161616; border-radius:12px; color:#d0d0d0; line-height:1.45; font-size:15px; }
+.iphone { margin:16px; padding:14px 16px; background:#161616; border-radius:12px; color:#d0d0d0; line-height:1.45; font-size:15px; }
+.iphone strong { color:var(--gold); font-weight:600; }
+.empty { text-align:center; color:var(--muted); padding:36px 24px 12px; line-height:1.45; }
+.row { display:flex; align-items:center; gap:12px; padding:14px 16px; border-bottom:1px solid var(--line); width:100%; background:#000; color:#fff; border-left:0; border-right:0; border-top:0; text-align:left; }
+.row:active { background:#161616; }
+.badge { background:#b9d7f5; color:#111; font-weight:700; border-radius:4px; padding:8px; min-width:92px; text-align:center; }
+.grow { flex:1; min-width:0; }
+.place, .when { display:block; }
+.place { font-size:16px; }
+.when { color:var(--gold); font-size:14px; margin-top:2px; }
+.actions { display:flex; flex-direction:column; gap:10px; padding:16px; }
+.actions button, .send {
+  border:0; border-radius:12px; min-height:48px; padding:12px 16px; font-weight:600; cursor:pointer;
+}
+.gold { background:var(--gold); color:#1a1a1a; }
+.ghost { background:#2a2a2a; color:#fff; }
+.field { display:block; margin:0 16px 12px; }
+.field span { display:block; color:#cfcfcf; font-size:13px; margin-bottom:6px; }
+.field input, .field textarea {
+  width:100%; background:#2c2c2c; color:#fff; border:0; border-radius:10px; padding:12px 14px; min-height:48px;
+}
+.field textarea { min-height:96px; resize:vertical; }
+.tabs { display:flex; flex:none; background:#242424; }
+.tabs button { flex:1; border:0; background:transparent; color:#e6e6e6; min-height:48px; border-bottom:3px solid transparent; }
+.tabs button.on { color:var(--gold); border-bottom-color:var(--gold); }
+.tabs .ib { flex:0 0 48px; }
+#mapScreen.screen.on { position:fixed; inset:0; z-index:50; padding:0; background:#000; display:flex; flex-direction:column; }
+.planview { display:none; position:relative; flex:1; min-height:0; background:#111; overflow:hidden; touch-action:none; }
+.planview.on { display:block; }
+.planstage { position:absolute; inset:0; transform-origin:0 0; }
+.planview img { width:100%; height:100%; object-fit:contain; background:#fff; pointer-events:none; user-select:none; }
+.zoomfloat { position:absolute; left:10px; bottom:10px; z-index:2; display:flex; flex-direction:column; gap:8px; }
+.zoomfloat button { width:44px; height:44px; border:0; border-radius:22px; background:rgba(20,20,20,.82); color:#fff; font-size:20px; }
+#map { position:absolute; inset:0; background:#d5d0c8; }
+.mapwrap { display:none; position:relative; flex:1; min-height:0; }
+.mapwrap.on { display:block; }
+.sidebox { position:absolute; top:10px; right:10px; z-index:500; display:flex; flex-direction:column; background:#fff; border-radius:4px; overflow:hidden; box-shadow:0 1px 5px rgba(0,0,0,.28); }
+.sidebox button { width:46px; height:46px; border:0; border-bottom:1px solid #ddd; background:#fff; color:#222; font-size:26px; line-height:46px; padding:0; }
+.sidebox button:last-child { border-bottom:0; }
+.blocbar { flex:none; display:flex; gap:8px; padding:8px 12px 0; }
+.fondbar { flex:none; display:flex; padding:8px 12px 0; }
+.blocbar button { flex:1; min-height:46px; border:0; border-radius:10px; background:#2a2a2a; color:var(--gold); font-weight:600; }
+#blocBtn.on { background:var(--gold); color:#111; }
+.fsfloat { position:absolute; right:10px; top:10px; z-index:3; width:44px; height:44px; border:0; border-radius:22px; background:rgba(20,20,20,.82); display:flex; align-items:center; justify-content:center; padding:0; }
+body.fs .appbar, body.fs #mapScreen .tabs, body.fs #mapScreen .done { display:none !important; }
+body.fs .planview.on, body.fs .mapwrap.on { position:absolute; inset:0; height:100%; width:100%; z-index:6; }
+body.fs .planview.on ~ .fondbar,
+body.fs .planview.on ~ .blocbar,
+body.fs .planview.on ~ .done { display:none !important; }
+body.fs .blocbar { position:absolute; left:0; right:0; bottom:8px; z-index:8; }
+body.fs .fondbar { position:absolute; left:0; right:0; bottom:62px; z-index:8; }
+body.fs .planview { background:#000; }
+body.fs .planview img { background:#000; }
+body.fs .zoomfloat button, body.fs .sidebox button, body.fs .fsfloat { background:rgba(70,70,70,.92); color:#fff; box-shadow:0 0 0 1px #777; }
+.done { flex:none; display:block; width:calc(100% - 24px); margin:8px 12px 12px; position:relative; }
+.toast {
+  position:fixed; left:50%; bottom:24px; transform:translateX(-50%);
+  background:#333; color:#fff; padding:12px 16px; border-radius:10px; z-index:80;
+  max-width:90%; text-align:center; display:none;
+}
+.toast.on { display:block; }
+.sheet { position:fixed; inset:0; background:rgba(0,0,0,.55); z-index:200; display:none; }
+.sheet.on { display:block; }
+.sheet-box { position:absolute; right:12px; top:64px; width:min(280px, 86%); max-height:70vh; overflow:auto; background:#2e2e2e; border-radius:2px; box-shadow:0 10px 30px rgba(0,0,0,.5); }
+.sheet-box button { display:block; width:100%; text-align:left; background:transparent; color:#fff; border:0; border-bottom:1px solid #3d3d3d; padding:16px 18px; font-size:16px; }
+#fondBtn { flex:1; margin:0; min-height:44px; border:0; border-radius:10px; background:#2a2a2a; color:#fff; font-weight:600; }
+</style>
+</head>
+<body>
+<div class="appbar">
+  <button type="button" class="ib" id="back" hidden aria-label="Retour">←</button>
+  <div class="titles">
+    <h1 id="title">Mes territoires</h1>
+    <p class="sub" id="sub">Seulement ce qu’on t’a donné</p>
+  </div>
+</div>
+<section class="screen on" id="home">
+  <div class="actions">
+    <button type="button" class="gold" id="fromDrive">Importer depuis Drive</button>
+    <button type="button" class="gold" id="fromMemory">Importer depuis la mémoire interne</button>
+    <button type="button" class="ghost" id="ask">Demander un territoire</button>
+  </div>
+  <p class="note" id="mine">Demande un territoire, ou importe le fichier reçu.</p>
+  <p class="iphone" id="iphone" hidden>Sur iPhone : touche <strong>Partager</strong>, puis <strong>Sur l’écran d’accueil</strong>. L’icône s’ouvre comme une application. Les territoires arrivent ici.</p>
+  <div id="list"></div>
+  <input id="file" type="file" accept="*/*" hidden>
+</section>
+<section class="screen" id="importScreen">
+  <p class="note">Si l’envoi automatique n’est pas arrivé, importe le fichier reçu par mail, Drive ou la mémoire du téléphone.</p>
+  <div class="actions">
+    <button type="button" class="gold" id="fromFile">Drive ou mémoire interne</button>
+    <button type="button" id="fromNet">Mémoire internet</button>
+  </div>
+  <label class="field"><span>Ou colle le texte du mail</span><textarea id="importPaste" placeholder="Colle ici le fichier reçu"></textarea></label>
+  <div class="actions"><button type="button" class="gold" id="importPasteGo">Importer ce texte</button></div>
+</section>
+<section class="screen" id="askScreen">
+  <label class="field"><span>Ton nom</span><input id="who" autocomplete="name"></label>
+  <label class="field"><span>Date</span><input id="when" type="date"></label>
+  <label class="field"><span>Où</span><input id="where" placeholder="Ville ou quartier"></label>
+  <label class="field"><span>Combien de territoires</span><input id="howmany" type="number" min="1" max="20" value="1"></label>
+  <label class="field"><span>Précision</span><textarea id="why" placeholder="Matin, après-midi…"></textarea></label>
+  <div class="actions"><button type="button" class="gold send" id="send">Envoyer la demande</button></div>
+</section>
+<section class="screen" id="mapScreen">
+  <div class="tabs">
+    <button type="button" class="ib" id="mapBack" aria-label="Retour">←</button>
+    <button type="button" id="tabPlan">Plan</button>
+    <button type="button" id="tabMap">Carte</button>
+  </div>
+  <div id="planBox" class="planview"></div>
+  <div id="mapWrap" class="mapwrap">
+    <div id="map"></div>
+    <div class="sidebox">
+      <button type="button" id="zMapIn" aria-label="Zoom plus">+</button>
+      <button type="button" id="zMapOut" aria-label="Zoom moins">−</button>
+      <button type="button" id="viewFs" aria-label="Plein écran"></button>
+    </div>
+  </div>
+  <div class="fondbar">
+    <button type="button" id="fondBtn">Rues ▾</button>
+  </div>
+  <div class="blocbar">
+    <button type="button" id="blocBtn">Blocs</button>
+    <button type="button" id="blocUndo">Annuler</button>
+  </div>
+  <button type="button" class="gold done" id="done">Territoire terminé</button>
+</section>
+<section class="screen" id="doneScreen">
+  <p class="note" id="doneText">Tu rends ce territoire.</p>
+  <label class="field"><span>Combien de nouveaux</span><input id="doneHow" type="number" min="0" max="20" value="1"></label>
+  <p class="note">0 si tu rends seulement, sans en redemander.</p>
+  <div class="actions"><button type="button" class="gold" id="doneSend">Rendre</button></div>
+</section>
+<div class="toast" id="toast"></div>
+<div class="sheet" id="sheet"><div class="sheet-box" id="sheetBox"></div></div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const KEY = 'proclamations-recus';
+let rows = [];
+let map, layer, opened = null;
+function deviceId() {
+  let d = localStorage.getItem('device-id');
+  if (!d) {
+    const abc = 'abcdefghjkmnpqrstuvwxyz23456789';
+    d = '';
+    for (let i = 0; i < 8; i++) d += abc[Math.floor(Math.random() * abc.length)];
+    localStorage.setItem('device-id', d);
+  }
+  return d;
+}
+const ASK = 'kabrouenprocl26';
+function boxOf(device) { return ASK + String(device || '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 12); }
+async function ntfySend(topic, obj) {
+  const url = 'https://ntfy.sh/' + topic;
+  const body = JSON.stringify(obj);
+  if (window.Territoires && Territoires.netPost) {
+    const res = String(Territoires.netPost(url, body, 'Demande') || '');
+    if (res.indexOf('err') === 0) throw new Error(res);
+    return;
+  }
+  const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain', 'Title': 'Demande' }, body });
+  if (!res.ok) throw new Error('send');
+}
+async function ntfyRead(topic) {
+  const url = 'https://ntfy.sh/' + topic + '/json?poll=1&since=all';
+  let text = '';
+  if (window.Territoires && Territoires.netGet) {
+    text = String(Territoires.netGet(url) || '');
+    if (text.indexOf('err:') === 0) throw new Error(text);
+  } else {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error('read');
+    text = await res.text();
+  }
+  const out = [];
+  for (const line of text.split('\n')) {
+    if (!line.trim()) continue;
+    let o;
+    try { o = JSON.parse(line); } catch (e) { continue; }
+    if (!o || o.event !== 'message') continue;
+    let data = null;
+    try { data = JSON.parse(o.message); } catch (e) {}
+    if ((!data || !data.t) && o.attachment && o.attachment.url) {
+      try {
+        let raw = '';
+        if (window.Territoires && Territoires.netGet) raw = String(Territoires.netGet(o.attachment.url) || '');
+        else raw = await (await fetch(o.attachment.url)).text();
+        if (raw.indexOf('err:') !== 0) data = JSON.parse(raw);
+      } catch (e) {}
+    }
+    if (data && data.t) out.push({ id: o.id, data });
+  }
+  return out;
+}
+function ingestGift(o) {
+  if (!o || o.event !== 'message') return;
+  const seen = new Set(JSON.parse(localStorage.getItem('sync-seen') || '[]'));
+  if (seen.has(o.id)) return;
+  let data = null;
+  try { data = JSON.parse(o.message); } catch (e) {}
+  if ((!data || !data.t) && o.attachment && o.attachment.url) {
+    try {
+      let raw = '';
+      if (window.Territoires && typeof Territoires.netGet === 'function') raw = String(Territoires.netGet(o.attachment.url) || '');
+      if (raw && raw.indexOf('err:') !== 0) data = JSON.parse(raw);
+    } catch (e) {}
+    if (!data || !data.t) return;
+  }
+  seen.add(o.id);
+  localStorage.setItem('sync-seen', JSON.stringify(Array.from(seen).slice(-300)));
+  if (!data || data.device !== deviceId()) return;
+  if (data.t === 'give' && data.territory) {
+    accept({ kind: 'proclamation', territory: data.territory });
+    toast('Territoire reçu.');
+  } else if (data.t === 'plan' && data.plan) {
+    const key = (data.group || '') + '|' + (data.number || '');
+    putPlan(key, data.plan).then(() => {
+      const row = rows.find(r => rowKey(r) === key);
+      if (row) { row.hasPlan = true; save(); render(); }
+      if (opened && rowKey(opened) === key) openItem(opened);
+      toast('Plan reçu.');
+    }).catch(() => {});
+  }
+}
+window.onRelayLine = function (line) {
+  try { ingestGift(JSON.parse(line)); } catch (e) {}
+};
+function load() {
+  try { rows = JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (e) { rows = []; }
+  if (!Array.isArray(rows)) rows = [];
+}
+function save() { localStorage.setItem(KEY, JSON.stringify(rows)); }
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('on');
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => t.classList.remove('on'), 3200);
+}
+function show(id) {
+  if (id !== 'mapScreen') document.body.classList.remove('fs');
+  document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id));
+  const back = document.getElementById('back');
+  back.hidden = id === 'home';
+  const title = document.getElementById('title');
+  const sub = document.getElementById('sub');
+  if (id === 'home') {
+    const who = localStorage.getItem('who-name') || '';
+    title.textContent = 'Mes territoires';
+    sub.textContent = who ? who : 'Seulement ce qu’on t’a donné';
+  }
+  else if (id === 'importScreen') { title.textContent = 'Importer'; sub.textContent = 'Drive, mail ou internet'; }
+  else if (id === 'askScreen') { title.textContent = 'Demande'; sub.textContent = 'On te répond avec un seul territoire'; }
+  else if (id === 'doneScreen') { title.textContent = 'Terminé'; sub.textContent = opened ? label(opened) : ''; }
+  else { title.textContent = opened ? label(opened) : 'Carte'; sub.textContent = 'Plan et carte'; }
+}
+function rowKey(t) { return (t.group || '') + '|' + (t.number || ''); }
+function idb() {
+  return new Promise((res, rej) => {
+    const r = indexedDB.open('procl-plans', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('plans');
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  });
+}
+function putPlan(key, data) {
+  return idb().then(db => new Promise((res, rej) => {
+    const tx = db.transaction('plans', 'readwrite');
+    tx.objectStore('plans').put(data, key);
+    tx.oncomplete = () => res();
+    tx.onerror = () => rej(tx.error);
+  }));
+}
+function delPlan(key) {
+  return idb().then(db => new Promise(res => {
+    const tx = db.transaction('plans', 'readwrite');
+    tx.objectStore('plans').delete(key);
+    tx.oncomplete = () => res();
+    tx.onerror = () => res();
+  })).catch(() => {});
+}
+function getPlan(key) {
+  return idb().then(db => new Promise((res) => {
+    const q = db.transaction('plans', 'readonly').objectStore('plans').get(key);
+    q.onsuccess = () => res(q.result || null);
+    q.onerror = () => res(null);
+  }));
+}
+function showView(which) {
+  document.getElementById('tabPlan').classList.toggle('on', which === 'plan');
+  document.getElementById('tabMap').classList.toggle('on', which === 'map');
+  document.getElementById('planBox').classList.toggle('on', which === 'plan');
+  document.getElementById('mapWrap').classList.toggle('on', which === 'map');
+  if (which === 'map' && map) setTimeout(() => { map.invalidateSize(); }, 60);
+}
+const FS_IN = 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5';
+const FS_OUT = 'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5';
+function isFs() { return document.body.classList.contains('fs'); }
+function paintFs() {
+  const title = isFs() ? 'Quitter le plein écran' : 'Plein écran';
+  const icon = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="' + (isFs() ? FS_OUT : FS_IN) + '"/></svg>';
+  const mapBtn = document.getElementById('viewFs');
+  if (mapBtn) {
+    mapBtn.innerHTML = icon.replace('<svg ', '<svg stroke="' + (isFs() ? '#fff' : '#222') + '" ');
+    mapBtn.setAttribute('aria-label', title);
+  }
+  const planBtn = document.getElementById('pFs');
+  if (planBtn) {
+    planBtn.innerHTML = icon.replace('<svg ', '<svg stroke="#fff" ');
+    planBtn.setAttribute('aria-label', title);
+  }
+}
+function setFs(on) {
+  document.body.classList.toggle('fs', !!on);
+  paintFs();
+  const reset = document.getElementById('zReset');
+  if (reset) reset.click();
+  setTimeout(() => { if (map) map.invalidateSize(); }, 60);
+}
+function wirePlan(box, stage) {
+  let scale = 1, tx = 0, ty = 0;
+  const pts = new Map();
+  let lastDist = 0, lastMid = null, pan = null;
+  function clamp() {
+    const w = box.clientWidth, h = box.clientHeight;
+    tx = Math.min(0, Math.max(w * (1 - scale), tx));
+    ty = Math.min(0, Math.max(h * (1 - scale), ty));
+  }
+  function apply() {
+    scale = Math.min(6, Math.max(1, scale));
+    if (scale <= 1.001) { scale = 1; tx = 0; ty = 0; }
+    else clamp();
+    stage.style.transform = 'translate(' + tx + 'px,' + ty + 'px) scale(' + scale + ')';
+  }
+  function zoomAt(mx, my, factor) {
+    const ns = Math.min(6, Math.max(1, scale * factor));
+    const ratio = ns / scale;
+    tx = mx - ratio * (mx - tx);
+    ty = my - ratio * (my - ty);
+    scale = ns;
+    apply();
+  }
+  function dist(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
+  function mid(a, b) { return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; }
+  box.addEventListener('pointerdown', e => {
+    if (e.target.closest('button')) return;
+    box.setPointerCapture(e.pointerId);
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pts.size === 1) pan = { x: e.clientX, y: e.clientY };
+    if (pts.size === 2) {
+      const arr = [...pts.values()];
+      lastDist = dist(arr[0], arr[1]);
+      lastMid = mid(arr[0], arr[1]);
+    }
+  });
+  box.addEventListener('pointermove', e => {
+    if (!pts.has(e.pointerId)) return;
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pts.size >= 2) {
+      const arr = [...pts.values()];
+      const d = dist(arr[0], arr[1]);
+      const m = mid(arr[0], arr[1]);
+      const rect = box.getBoundingClientRect();
+      if (lastDist > 0) zoomAt(m.x - rect.left, m.y - rect.top, d / lastDist);
+      if (lastMid) { tx += m.x - lastMid.x; ty += m.y - lastMid.y; apply(); }
+      lastDist = d;
+      lastMid = m;
+    } else if (scale > 1 && pan) {
+      tx += e.clientX - pan.x;
+      ty += e.clientY - pan.y;
+      pan = { x: e.clientX, y: e.clientY };
+      apply();
+    }
+  });
+  box.addEventListener('pointerup', e => {
+    pts.delete(e.pointerId);
+    if (pts.size < 2) { lastDist = 0; lastMid = null; }
+    pan = pts.size === 1 ? { ...[...pts.values()][0] } : null;
+  });
+  box.addEventListener('pointercancel', e => { pts.delete(e.pointerId); lastDist = 0; });
+  document.getElementById('zIn').onclick = () => zoomAt(box.clientWidth / 2, box.clientHeight / 2, 1.35);
+  document.getElementById('zOut').onclick = () => zoomAt(box.clientWidth / 2, box.clientHeight / 2, 1 / 1.35);
+  document.getElementById('zReset').onclick = () => { scale = 1; tx = 0; ty = 0; apply(); };
+  ['zIn', 'zOut', 'zReset'].forEach(id => document.getElementById(id).addEventListener('pointerdown', e => e.stopPropagation()));
+}
+function label(t) {
+  const n = (t.group ? t.group + ' n°' + t.number : 'Territoire');
+  return t.name ? n + ' — ' + t.name : n;
+}
+function render() {
+  const box = document.getElementById('list');
+  if (!rows.length) {
+    box.innerHTML = '<p class="empty">Aucun territoire reçu.</p>';
+    return;
+  }
+  box.innerHTML = rows.map((t, i) =>
+    '<button type="button" class="row" data-i="' + i + '"><span class="badge">' + esc(t.group || 'Donné') + '<br>n°' + esc(t.number || '–') + '</span><span class="grow"><span class="place">' + esc(t.name || 'Territoire') + '</span><span class="when">Donné pour une proclamation</span></span></button>'
+  ).join('');
+  box.querySelectorAll('.row').forEach(b => b.onclick = () => openItem(rows[+b.dataset.i]));
+}
+function esc(s) { return String(s).replace(/[&<>"]/g, c => ({'&':'&','<':'<','>':'>','"':'"'}[c])); }
+async function openItem(t) {
+  opened = t;
+  show('mapScreen');
+  const box = document.getElementById('planBox');
+  box.innerHTML = '<p class="empty">Chargement du plan…</p>';
+  const img = t.hasPlan ? await getPlan(rowKey(t)) : null;
+  if (img) {
+    box.innerHTML = '<div class="planstage" id="planStage"><img alt="Plan"></div><div class="zoomfloat"><button id="zIn" type="button">+</button><button id="zReset" type="button">1×</button><button id="zOut" type="button">−</button></div><button id="pFs" class="fsfloat" type="button" aria-label="Plein écran"></button>';
+    box.querySelector('img').src = img;
+    wirePlan(box, document.getElementById('planStage'));
+    const pFs = document.getElementById('pFs');
+    pFs.addEventListener('pointerdown', e => e.stopPropagation());
+    pFs.onclick = () => setFs(!isFs());
+    paintFs();
+    showView('plan');
+  } else {
+    box.innerHTML = '<p class="empty">Pas de plan pour ce territoire.</p>';
+    showView('map');
+  }
+  openMap(t);
+}
+let blocOn = false, cut = null, blockLayer = null, draft = null, blocPtr = null, blocBound = false;
+function ll6(ll) { return [+Number(ll[0]).toFixed(6), +Number(ll[1]).toFixed(6)]; }
+function meters(p, q) {
+  const k = Math.cos(((p[0] + q[0]) / 2) * Math.PI / 180);
+  return Math.hypot((q[1] - p[1]) * 111320 * k, (q[0] - p[0]) * 110540);
+}
+function polyArea(poly) {
+  if (!poly || poly.length < 3) return 0;
+  const cos = Math.cos(poly[0][0] * Math.PI / 180);
+  let a = 0;
+  for (let i = 0; i < poly.length; i++) {
+    const p = poly[i], q = poly[(i + 1) % poly.length];
+    a += (p[1] * 111320 * cos) * (q[0] * 110540) - (q[1] * 111320 * cos) * (p[0] * 110540);
+  }
+  return Math.abs(a) / 2;
+}
+function territoryRing() {
+  const poly = opened && opened.mapView && Array.isArray(opened.mapView.polygon) ? opened.mapView.polygon : [];
+  return poly.length >= 3 ? poly.map(ll6) : [];
+}
+function blockRings() {
+  return ((opened && opened.blocks) || []).map(b => b && b.polygon).filter(p => p && p.length >= 3);
+}
+function snapVertex(ll) {
+  let best = null;
+  territoryRing().concat(...blockRings()).forEach(p => {
+    const d = meters(ll, p);
+    if (d <= 18 && (!best || d < best.d)) best = { d, p };
+  });
+  return best ? best.p : ll6(ll);
+}
+function snapWidth(a, b, width) {
+  const cos = Math.cos(a[0] * Math.PI / 180);
+  const xy = q => [(q[1] - a[1]) * 111320 * cos, (q[0] - a[0]) * 110540];
+  const B = xy(b);
+  const len = Math.hypot(B[0], B[1]);
+  if (len < 8) return width;
+  const px = -B[1] / len, py = B[0] / len;
+  const sign = width < 0 ? -1 : 1;
+  let best = width, missBest = 16;
+  const edges = [];
+  const add = ring => { for (let i = 0; i < ring.length; i++) edges.push([ring[i], ring[(i + 1) % ring.length]]); };
+  const terr = territoryRing();
+  if (terr.length) add(terr);
+  blockRings().forEach(add);
+  edges.forEach(([c, d]) => {
+    const C = xy(c), D = xy(d);
+    const ex = D[0] - C[0], ey = D[1] - C[1];
+    const el = Math.hypot(ex, ey);
+    if (el < 8) return;
+    if (Math.abs((ex * B[0] + ey * B[1]) / (el * len)) < 0.97) return;
+    const d1 = C[0] * px + C[1] * py;
+    const d2 = D[0] * px + D[1] * py;
+    if (Math.abs(d1 - d2) > 8) return;
+    const mid = (d1 + d2) / 2;
+    if (mid * sign < 10) return;
+    const miss = Math.abs(mid - width);
+    if (miss < missBest) { missBest = miss; best = mid; }
+  });
+  return best;
+}
+function rectOf(a, b, p) {
+  const cos = Math.cos(a[0] * Math.PI / 180);
+  const xy = q => [(q[1] - a[1]) * 111320 * cos, (q[0] - a[0]) * 110540];
+  const ll = xyv => ll6([a[0] + xyv[1] / 110540, a[1] + xyv[0] / (111320 * cos)]);
+  const B = xy(b), P = xy(p);
+  const len = Math.hypot(B[0], B[1]);
+  if (len < 8) return null;
+  const px = -B[1] / len, py = B[0] / len;
+  let width = (P[0] - B[0]) * px + (P[1] - B[1]) * py;
+  if (Math.abs(width) < 8) return null;
+  width = snapWidth(a, b, width);
+  const poly = [ll6(a), ll6(b), ll([B[0] + px * width, B[1] + py * width]), ll([px * width, py * width])];
+  return polyArea(poly) >= 40 ? poly : null;
+}
+function clearDraft() { if (draft && map) { map.removeLayer(draft); draft = null; } }
+function paintDraft(hover) {
+  clearDraft();
+  if (!map || !cut || !cut.length) return;
+  draft = L.layerGroup().addTo(map);
+  const red = { color: '#c62828', weight: 1.5, interactive: false };
+  if (cut.length >= 2) {
+    L.polyline(cut, red).addTo(draft);
+    if (hover) {
+      const box = rectOf(cut[0], cut[1], ll6(hover));
+      if (box) L.polygon(box, { color: '#c62828', weight: 1.5, fillColor: '#43a047', fillOpacity: 0.5, interactive: false }).addTo(draft);
+    }
+    return;
+  }
+  const line = hover ? [cut[0], ll6(hover)] : cut.slice();
+  if (line.length >= 2) L.polyline(line, red).addTo(draft);
+}
+function redrawBlocs() {
+  if (!map) return;
+  if (blockLayer) map.removeLayer(blockLayer);
+  blockLayer = L.layerGroup().addTo(map);
+  ((opened && opened.blocks) || []).forEach(b => {
+    if (!b.polygon || b.polygon.length < 3) return;
+    L.polygon(b.polygon, { color: '#c62828', weight: 1.5, fillColor: '#43a047', fillOpacity: 0.45, interactive: false }).addTo(blockLayer);
+  });
+}
+function saveOpenedBlocks() {
+  if (!opened) return;
+  const row = rows.find(r => rowKey(r) === rowKey(opened));
+  if (row) row.blocks = opened.blocks;
+  save();
+}
+function paintBlocBtn() {
+  const b = document.getElementById('blocBtn');
+  if (!b) return;
+  const n = (opened && opened.blocks) ? opened.blocks.length : 0;
+  b.textContent = n ? 'Blocs ' + n : 'Blocs';
+  b.classList.toggle('on', blocOn);
+}
+function bindBlocs() {
+  if (blocBound || !map) return;
+  blocBound = true;
+  const el = map.getContainer();
+  el.addEventListener('pointerdown', e => {
+    if (!blocOn || e.isPrimary === false) return;
+    const ll = map.mouseEventToLatLng(e);
+    if (!cut) cut = [snapVertex([ll.lat, ll.lng])];
+    blocPtr = e.pointerId;
+    map.dragging.disable();
+    try { el.setPointerCapture(e.pointerId); } catch (err) {}
+    paintDraft([ll.lat, ll.lng]);
+  });
+  el.addEventListener('pointermove', e => {
+    if (!blocOn || e.pointerId !== blocPtr) return;
+    const ll = map.mouseEventToLatLng(e);
+    paintDraft([ll.lat, ll.lng]);
+  });
+  el.addEventListener('pointerup', e => {
+    if (e.pointerId !== blocPtr) return;
+    blocPtr = null;
+    map.dragging.enable();
+    const ll = map.mouseEventToLatLng(e);
+    const end = ll6([ll.lat, ll.lng]);
+    if (!cut || !cut.length) return;
+    if (cut.length === 1) {
+      if (meters(cut[0], end) < 8) { paintDraft(null); return; }
+      cut.push(snapVertex(end));
+      paintDraft(null);
+      toast('Côté posé. Tire le 2e trait : le rectangle se ferme.');
+      return;
+    }
+    const box = rectOf(cut[0], cut[1], end);
+    clearDraft();
+    if (!box) { toast('Écarte le doigt pour fermer le rectangle.'); return; }
+    if (!opened.blocks) opened.blocks = [];
+    opened.blocks.push({ id: Date.now(), polygon: box });
+    cut = null;
+    saveOpenedBlocks();
+    redrawBlocs();
+    paintBlocBtn();
+    toast('Bloc fermé. Le vert couvre le rectangle.');
+  });
+  el.addEventListener('pointercancel', () => { blocPtr = null; if (map) map.dragging.enable(); });
+}
+const OSM = '© OpenStreetMap';
+const IGN = 'https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&STYLE=normal&TILEMATRIXSET=PM&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}';
+const MAP_BASES = [
+  { id:'clair', label:'Clair', url:'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', sub:'abcd', max:20, attr: OSM + ' © CARTO' },
+  { id:'rues', label:'Rues', url:'https://{s}.tile.openstreetmap.fr/osmfr/{z}/{x}/{y}.png', sub:'abc', max:20, attr: OSM + ' France' },
+  { id:'standard', label:'Standard', url:'https://tile.openstreetmap.org/{z}/{x}/{y}.png', max:19, attr: OSM },
+  { id:'sombre', label:'Sombre', url:'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', sub:'abcd', max:20, attr: OSM + ' © CARTO' },
+  { id:'satellite', label:'Satellite', url:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', max:19, attr:'© Esri' },
+  { id:'hybride', label:'Hybride', url:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', labels:'https://{s}.basemaps.cartocdn.com/rastertiles/voyager_only_labels/{z}/{x}/{y}{r}.png', max:19, attr:'© Esri © CARTO' },
+  { id:'planign', label:'Plan IGN', url: IGN + '&LAYER=GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2&FORMAT=image/png', max:19, attr:'© IGN' },
+  { id:'photoign', label:'Photo IGN', url: IGN + '&LAYER=ORTHOIMAGERY.ORTHOPHOTOS&FORMAT=image/jpeg', max:19, attr:'© IGN' }
+];
+let baseLayers = [], baseId = 'rues';
+function applyBase(id) {
+  if (!map) return;
+  const style = MAP_BASES.find(m => m.id === id) || MAP_BASES[1];
+  baseId = style.id;
+  try { localStorage.setItem('procl-map', style.id); } catch (e) {}
+  baseLayers.forEach(l => map.removeLayer(l));
+  baseLayers = [];
+  const opt = { maxZoom: 22, maxNativeZoom: style.max, keepBuffer: 4, attribution: style.attr || OSM };
+  if (style.sub) opt.subdomains = style.sub;
+  baseLayers.push(L.tileLayer(style.url, opt).addTo(map));
+  if (style.labels) baseLayers.push(L.tileLayer(style.labels, { maxZoom: 22, maxNativeZoom: 20, subdomains: 'abcd', keepBuffer: 4 }).addTo(map));
+  const fondBtn = document.getElementById('fondBtn');
+  if (fondBtn) fondBtn.textContent = style.label + ' ▾';
+  let fails = 0;
+  baseLayers[0].on('tileerror', () => {
+    fails += 1;
+    if (fails === 4 && style.id !== 'rues') applyBase('rues');
+  });
+}
+function openFond() {
+  const box = document.getElementById('sheetBox');
+  box.innerHTML = MAP_BASES.map(m => '<button type="button" data-id="' + m.id + '">' + (m.id === baseId ? '✓ ' : '') + m.label + '</button>').join('');
+  box.querySelectorAll('button').forEach(b => b.onclick = () => { applyBase(b.dataset.id); document.getElementById('sheet').classList.remove('on'); });
+  document.getElementById('sheet').classList.add('on');
+}
+function openMap(t) {
+  opened = t;
+  show('mapScreen');
+  if (!map) {
+    map = L.map('map', { zoomControl: false, maxZoom: 22, zoomSnap: 0.1, zoomDelta: 1 });
+    applyBase(localStorage.getItem('procl-map') || 'rues');
+    L.control.scale({ imperial: false, position: 'bottomleft' }).addTo(map);
+  }
+  if (layer) { map.removeLayer(layer); layer = null; }
+  const poly = t.mapView && Array.isArray(t.mapView.polygon) ? t.mapView.polygon : [];
+  if (poly.length >= 3) {
+    layer = L.polygon(poly, { color: '#43a047', weight: 3, fill: false, interactive: false }).addTo(map);
+    map.fitBounds(layer.getBounds(), { padding: [24, 24] });
+  } else if (t.mapView && t.mapView.lat) {
+    map.setView([t.mapView.lat, t.mapView.lng], t.mapView.zoom || 16);
+  } else {
+    map.setView([49.443, 1.099], 12);
+    toast('Ce territoire n’a pas encore de contour.');
+  }
+  setTimeout(() => map.invalidateSize(), 60);
+  redrawBlocs();
+  bindBlocs();
+  paintBlocBtn();
+}
+function accept(data) {
+  if (!data || data.kind !== 'proclamation' || !data.territory || Array.isArray(data.territories)) {
+    toast('Refusé. Ce fichier n’est pas un seul territoire donné.');
+    return;
+  }
+  const t = data.territory;
+  const key = (t.group || '') + '|' + (t.number || '');
+  const prev = rows.find(r => rowKey(r) === key);
+  rows = rows.filter(r => rowKey(r) !== key);
+  const row = { group: t.group || '', number: String(t.number || ''), name: t.name || '', mapView: t.mapView || null, hasPlan: !!t.plan || !!(prev && prev.hasPlan), blocks: (prev && prev.blocks) || [] };
+  rows.unshift(row);
+  const done = () => { save(); render(); toast('Territoire reçu.'); };
+  if (t.plan) putPlan(key, t.plan).then(done).catch(done);
+  else done();
+}
+document.getElementById('done').onclick = () => {
+  if (!opened) return;
+  document.getElementById('doneText').textContent = 'Tu rends ' + label(opened) + '.';
+  document.getElementById('doneHow').value = '1';
+  show('doneScreen');
+};
+document.getElementById('doneSend').onclick = async () => {
+  if (!opened) return;
+  const how = Math.min(20, Math.max(0, parseInt(document.getElementById('doneHow').value, 10) || 0));
+  const name = localStorage.getItem('who-name') || 'Quelqu’un';
+  const gone = opened;
+  try {
+    await ntfySend(ASK, {
+      t: 'back', id: deviceId() + '-back-' + Date.now(), device: deviceId(), name,
+      returned: label(gone), group: gone.group || '', number: String(gone.number || ''), count: how
+    });
+  } catch (e) {
+    toast('Pas envoyé. Réessaie.');
+    return;
+  }
+  const key = rowKey(gone);
+  rows = rows.filter(r => rowKey(r) !== key);
+  save();
+  delPlan(key);
+  opened = null;
+  render();
+  show('home');
+  toast(how > 0 ? 'Territoire rendu. Tu en as demandé ' + how + '.' : 'Territoire rendu.');
+};
+document.getElementById('fondBtn').onclick = () => openFond();
+document.getElementById('sheet').onclick = (e) => { if (e.target.id === 'sheet') e.currentTarget.classList.remove('on'); };
+document.getElementById('zMapIn').onclick = () => { if (map) map.zoomIn(); };
+document.getElementById('zMapOut').onclick = () => { if (map) map.zoomOut(); };
+document.getElementById('blocBtn').onclick = () => {
+  blocOn = !blocOn;
+  cut = null;
+  clearDraft();
+  if (map) map.dragging.enable();
+  paintBlocBtn();
+  if (blocOn) {
+    showView('map');
+    if (opened) openMap(opened);
+    toast('1er trait : un côté. 2e trait : le rectangle, même au milieu.');
+  } else toast('Tracé des blocs arrêté.');
+};
+document.getElementById('blocUndo').onclick = () => {
+  if (!opened || !opened.blocks || !opened.blocks.length) { toast('Aucun bloc à enlever.'); return; }
+  opened.blocks.pop();
+  cut = null;
+  clearDraft();
+  saveOpenedBlocks();
+  redrawBlocs();
+  paintBlocBtn();
+};
+document.getElementById('viewFs').onclick = () => setFs(!isFs());
+paintFs();
+document.getElementById('back').onclick = () => show('home');
+document.getElementById('mapBack').onclick = () => show('home');
+document.getElementById('tabPlan').onclick = () => showView('plan');
+document.getElementById('tabMap').onclick = () => { showView('map'); if (opened) openMap(opened); };
+function importPayload(data) {
+  if (typeof data === 'string') {
+    try { data = JSON.parse(data); } catch (e) { toast('Ce texte n’est pas un territoire.'); return; }
+  }
+  if (data && data.t === 'give' && data.territory) data = { kind: 'proclamation', territory: data.territory };
+  if (data && data.territory && data.kind !== 'proclamation') data = { kind: 'proclamation', territory: data.territory };
+  accept(data);
+  if (data && data.kind === 'proclamation') show('home');
+}
+document.getElementById('fromDrive').onclick = () => document.getElementById('file').click();
+document.getElementById('fromMemory').onclick = () => document.getElementById('file').click();
+document.getElementById('fromFile').onclick = () => document.getElementById('file').click();
+document.getElementById('file').onchange = async (e) => {
+  const f = e.target.files && e.target.files[0];
+  e.target.value = '';
+  if (!f) return;
+  try { importPayload(await f.text()); }
+  catch (err) { toast('Fichier illisible.'); }
+};
+document.getElementById('fromNet').onclick = async () => {
+  toast('Recherche sur internet…');
+  const before = rows.length;
+  try { await pullGifts(); } catch (e) { toast('Internet indisponible.'); return; }
+  if (rows.length > before) toast('Territoire récupéré.');
+  else toast('Rien de nouveau sur internet. Colle le texte du mail, ou choisis Drive.');
+};
+document.getElementById('importPasteGo').onclick = () => importPayload(document.getElementById('importPaste').value.trim());
+document.getElementById('ask').onclick = () => {
+  const saved = localStorage.getItem('who-name') || '';
+  if (saved && !document.getElementById('who').value) document.getElementById('who').value = saved;
+  show('askScreen');
+};
+document.getElementById('send').onclick = async () => {
+  const who = document.getElementById('who').value.trim();
+  const when = document.getElementById('when').value;
+  const where = document.getElementById('where').value.trim();
+  const why = document.getElementById('why').value.trim();
+  if (!who) { toast('Indique ton nom.'); return; }
+  const how = Math.min(20, Math.max(1, parseInt(document.getElementById('howmany').value, 10) || 1));
+  localStorage.setItem('who-name', who);
+  try {
+    await ntfySend(ASK, { t: 'ask', id: deviceId() + '-' + Date.now(), device: deviceId(), name: who, date: when, place: where, note: why, count: how });
+    toast('Demande envoyée. Elle arrive sur Territoires.');
+    show('home');
+  } catch (e) {
+    toast('La demande n’est pas partie. Réessaie.');
+  }
+};
+load();
+render();
+const apple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const alone = window.navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches;
+if (apple && !alone) document.getElementById('iphone').hidden = false;
+async function pullGifts() {
+  try {
+    const msgs = await ntfyRead(boxOf(deviceId()));
+    for (const m of msgs) ingestGift({ event: 'message', id: m.id, message: JSON.stringify(m.data) });
+  } catch (e) {}
+}
+if (window.Territoires && typeof Territoires.watch === 'function') Territoires.watch('gifts', deviceId());
+else {
+  pullGifts();
+  setInterval(pullGifts, 20000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) pullGifts(); });
+}
+</script>
+</body>
+</html>
