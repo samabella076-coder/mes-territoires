@@ -42,7 +42,7 @@ button, input, textarea { font-family:inherit; font-size:16px; }
 .ghost { background:#2a2a2a; color:#fff; }
 .field { display:block; margin:0 16px 12px; }
 .field span { display:block; color:#cfcfcf; font-size:13px; margin-bottom:6px; }
-.field input, .field textarea {
+.field input, .field textarea, .field select {
   width:100%; background:#2c2c2c; color:#fff; border:0; border-radius:10px; padding:12px 14px; min-height:48px;
 }
 .field textarea { min-height:96px; resize:vertical; }
@@ -126,7 +126,36 @@ body.fs .zoomfloat { left:max(16px, env(safe-area-inset-left)); bottom:calc(120p
 <section class="screen" id="askScreen">
   <label class="field"><span>Ton nom</span><input id="who" autocomplete="name"></label>
   <label class="field"><span>Date</span><input id="when" type="date"></label>
-  <label class="field"><span>Où</span><input id="where" placeholder="Ville ou quartier"></label>
+  <label class="field"><span>Où</span><select id="where"><option value="">Choisir une ville</option>
+    <option>Bihorel</option>
+    <option>Bois-Guillaume</option>
+    <option>Bonsecours</option>
+    <option>Canteleu</option>
+    <option>Caudebec les Elbeufs</option>
+    <option>Cléon</option>
+    <option>Darnétal</option>
+    <option>Déville les rouen</option>
+    <option>Elbeuf</option>
+    <option>Grand Couronne</option>
+    <option>Le Grand Quevilly</option>
+    <option>Incarville</option>
+    <option>Le Vaudreuil</option>
+    <option>Louviers</option>
+    <option>Maromme</option>
+    <option>Mont saint aignant</option>
+    <option>Notre-Dame-de-Bondeville</option>
+    <option>Oissel</option>
+    <option>Orival</option>
+    <option>Petit Quevilly</option>
+    <option>Petit-Couronne</option>
+    <option>Rouen (Rive D)</option>
+    <option>Rouen (Rive G)</option>
+    <option>Saint Pierre lès Elbeuf</option>
+    <option>Saint-aubin-les Elbeufs</option>
+    <option>Saint-Etienne-du-Rouvray</option>
+    <option>Sotteville</option>
+    <option>Val de Reuil</option>
+  </select></label>
   <label class="field"><span>Combien de territoires</span><input id="howmany" type="number" min="1" max="20" value="1"></label>
   <label class="field"><span>Précision</span><textarea id="why" placeholder="Matin, après-midi…"></textarea></label>
   <div class="actions"><button type="button" class="gold send" id="send">Envoyer la demande</button></div>
