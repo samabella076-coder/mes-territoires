@@ -345,12 +345,17 @@ function getPlan(key) {
     q.onerror = () => res(null);
   }));
 }
+let mapFramed = null;
 function showView(which) {
   document.getElementById('tabPlan').classList.toggle('on', which === 'plan');
   document.getElementById('tabMap').classList.toggle('on', which === 'map');
   document.getElementById('planBox').classList.toggle('on', which === 'plan');
   document.getElementById('mapWrap').classList.toggle('on', which === 'map');
-  if (which === 'map' && map) setTimeout(() => { map.invalidateSize(); }, 60);
+  if (which === 'map' && map) {
+    map.invalidateSize();
+    if (opened && mapFramed !== opened) frameMap(opened);
+    setTimeout(() => { map.invalidateSize(); }, 60);
+  }
 }
 const FS_IN = 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5';
 const FS_OUT = 'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5';
@@ -479,8 +484,11 @@ async function openItem(t) {
   }
   openMap(t);
 }
-let blocOn = false, cut = null, blockLayer = null, draft = null, blocPtr = null, blocBound = false;
 function ll6(ll) { return [+Number(ll[0]).toFixed(6), +Number(ll[1]).toFixed(6)]; }
+function meters(p, q) {
+  const k = Math.cos(((p[0] + q[0]) / 2) * Math.PI / 180);
+  return Math.hypot((q[1] - p[1]) * 111320 * k, (q[0] - p[0]) * 110540);
+}
 function meters(p, q) {
   const k = Math.cos(((p[0] + q[0]) / 2) * Math.PI / 180);
   return Math.hypot((q[1] - p[1]) * 111320 * k, (q[0] - p[0]) * 110540);
@@ -499,144 +507,1364 @@ function territoryRing() {
   const poly = opened && opened.mapView && Array.isArray(opened.mapView.polygon) ? opened.mapView.polygon : [];
   return poly.length >= 3 ? poly.map(ll6) : [];
 }
-function blockRings() {
-  return ((opened && opened.blocks) || []).map(b => b && b.polygon).filter(p => p && p.length >= 3);
-}
-function snapVertex(ll) {
-  let best = null;
-  territoryRing().concat(...blockRings()).forEach(p => {
-    const d = meters(ll, p);
-    if (d <= 18 && (!best || d < best.d)) best = { d, p };
-  });
-  return best ? best.p : ll6(ll);
-}
-function snapWidth(a, b, width) {
-  const cos = Math.cos(a[0] * Math.PI / 180);
-  const xy = q => [(q[1] - a[1]) * 111320 * cos, (q[0] - a[0]) * 110540];
-  const B = xy(b);
-  const len = Math.hypot(B[0], B[1]);
-  if (len < 8) return width;
-  const px = -B[1] / len, py = B[0] / len;
-  const sign = width < 0 ? -1 : 1;
-  let best = width, missBest = 16;
-  const edges = [];
-  const add = ring => { for (let i = 0; i < ring.length; i++) edges.push([ring[i], ring[(i + 1) % ring.length]]); };
-  const terr = territoryRing();
-  if (terr.length) add(terr);
-  blockRings().forEach(add);
-  edges.forEach(([c, d]) => {
-    const C = xy(c), D = xy(d);
-    const ex = D[0] - C[0], ey = D[1] - C[1];
-    const el = Math.hypot(ex, ey);
-    if (el < 8) return;
-    if (Math.abs((ex * B[0] + ey * B[1]) / (el * len)) < 0.97) return;
-    const d1 = C[0] * px + C[1] * py;
-    const d2 = D[0] * px + D[1] * py;
-    if (Math.abs(d1 - d2) > 8) return;
-    const mid = (d1 + d2) / 2;
-    if (mid * sign < 10) return;
-    const miss = Math.abs(mid - width);
-    if (miss < missBest) { missBest = miss; best = mid; }
-  });
-  return best;
-}
-function rectOf(a, b, p) {
-  const cos = Math.cos(a[0] * Math.PI / 180);
-  const xy = q => [(q[1] - a[1]) * 111320 * cos, (q[0] - a[0]) * 110540];
-  const ll = xyv => ll6([a[0] + xyv[1] / 110540, a[1] + xyv[0] / (111320 * cos)]);
-  const B = xy(b), P = xy(p);
-  const len = Math.hypot(B[0], B[1]);
-  if (len < 8) return null;
-  const px = -B[1] / len, py = B[0] / len;
-  let width = (P[0] - B[0]) * px + (P[1] - B[1]) * py;
-  if (Math.abs(width) < 8) return null;
-  width = snapWidth(a, b, width);
-  const poly = [ll6(a), ll6(b), ll([B[0] + px * width, B[1] + py * width]), ll([px * width, py * width])];
-  return polyArea(poly) >= 40 ? poly : null;
-}
-function clearDraft() { if (draft && map) { map.removeLayer(draft); draft = null; } }
-function paintDraft(hover) {
-  clearDraft();
-  if (!map || !cut || !cut.length) return;
-  draft = L.layerGroup().addTo(map);
-  const red = { color: '#c62828', weight: 1.5, interactive: false };
-  if (cut.length >= 2) {
-    L.polyline(cut, red).addTo(draft);
-    if (hover) {
-      const box = rectOf(cut[0], cut[1], ll6(hover));
-      if (box) L.polygon(box, { color: '#c62828', weight: 1.5, fillColor: '#43a047', fillOpacity: 0.5, interactive: false }).addTo(draft);
+/* v24 — Blocs comme dans l'appli Territoires : un trait d'un bord à l'autre (bord du territoire ou d'un bloc vert),
+   ou une boucle, ferme le bloc ; au milieu, un côté puis la largeur. Les tracés qui se touchent ne font qu'un bloc,
+   et chaque bloc garde l'historique de ses tracés (avec leur date). Toucher l'autre côté, juste après, le met en vert
+   à la place. Deux doigts : zoom. */
+/* v3.52 — Grille fine commune aux calculs des blocs (coordonnées en mètres).
+   Une forme = des anneaux [[x, y], …] : le contour, puis ses trous (règle pair-impair). */
+function blockGrid(x0, y0, x1, y1, cmin, maxCells) {
+  let c = cmin;
+  if ((x1 - x0) * (y1 - y0) / (c * c) > maxCells) c = Math.sqrt((x1 - x0) * (y1 - y0) / maxCells);
+  const gx = Math.floor(x0 / c) * c, gy = Math.floor(y0 / c) * c;
+  const W = Math.ceil((x1 - gx) / c) + 1, H = Math.ceil((y1 - gy) / c) + 1, N = W * H;
+  /* cases dont le centre est dans la forme */
+  function scan(shape, fn) {
+    let lo = Infinity, hi = -Infinity;
+    shape.forEach(ring => ring.forEach(p => { if (p[1] < lo) lo = p[1]; if (p[1] > hi) hi = p[1]; }));
+    const j0 = Math.max(0, Math.ceil((lo - gy) / c - 0.5)), j1 = Math.min(H - 1, Math.floor((hi - gy) / c - 0.5));
+    const xs = [];
+    for (let j = j0; j <= j1; j++) {
+      const y = gy + (j + 0.5) * c;
+      xs.length = 0;
+      shape.forEach(ring => {
+        for (let k = 0, m = ring.length - 1; k < ring.length; m = k++) {
+          const a = ring[m], b = ring[k];
+          if ((a[1] > y) !== (b[1] > y)) xs.push(a[0] + (y - a[1]) * (b[0] - a[0]) / (b[1] - a[1]));
+        }
+      });
+      xs.sort((p, q) => p - q);
+      for (let k = 0; k + 1 < xs.length; k += 2) {
+        const i0 = Math.max(0, Math.ceil((xs[k] - gx) / c - 0.5)), i1 = Math.min(W - 1, Math.floor((xs[k + 1] - gx) / c - 0.5));
+        for (let i = i0; i <= i1; i++) fn(j * W + i);
+      }
     }
-    return;
   }
-  const line = hover ? [cut[0], ll6(hover)] : cut.slice();
-  if (line.length >= 2) L.polyline(line, red).addTo(draft);
+  /* distance (au carré, en cases) de chaque case à la plus proche case où M vaut want */
+  const D = new Float32Array(N);
+  const L1 = Math.max(W, H);
+  const f = new Float64Array(L1), dd = new Float64Array(L1), z = new Float64Array(L1 + 1), v = new Int32Array(L1);
+  function line(n) {
+    let k = 0;
+    v[0] = 0; z[0] = -Infinity; z[1] = Infinity;
+    for (let q = 1; q < n; q++) {
+      let s;
+      for (;;) {
+        const p = v[k];
+        s = ((f[q] + q * q) - (f[p] + p * p)) / (2 * q - 2 * p);
+        if (s > z[k]) break;
+        k--;
+      }
+      k++;
+      v[k] = q; z[k] = s; z[k + 1] = Infinity;
+    }
+    k = 0;
+    for (let q = 0; q < n; q++) {
+      while (z[k + 1] < q) k++;
+      const p = v[k];
+      dd[q] = (q - p) * (q - p) + f[p];
+    }
+  }
+  function dist2(M, want) {
+    for (let p = 0; p < N; p++) D[p] = M[p] === want ? 0 : 1e20;
+    for (let i = 0; i < W; i++) {
+      for (let j = 0; j < H; j++) f[j] = D[j * W + i];
+      line(H);
+      for (let j = 0; j < H; j++) D[j * W + i] = dd[j];
+    }
+    for (let j = 0, o = 0; j < H; j++, o += W) {
+      for (let i = 0; i < W; i++) f[i] = D[o + i];
+      line(W);
+      for (let i = 0; i < W; i++) D[o + i] = dd[i];
+    }
+    return D;
+  }
+  /* morceaux d'un seul tenant (voisins par les côtés) */
+  function label(M) {
+    const lab = new Int32Array(N), queue = new Int32Array(N), boxes = [];
+    for (let s = 0; s < N; s++) {
+      if (!M[s] || lab[s]) continue;
+      const id = boxes.length + 1;
+      let qh = 0, qt = 0, i0 = W, i1 = -1, j0 = H, j1 = -1;
+      lab[s] = id; queue[qt++] = s;
+      while (qh < qt) {
+        const p = queue[qh++], i = p % W, j = (p - i) / W;
+        if (i < i0) i0 = i;
+        if (i > i1) i1 = i;
+        if (j < j0) j0 = j;
+        if (j > j1) j1 = j;
+        if (i > 0 && M[p - 1] && !lab[p - 1]) { lab[p - 1] = id; queue[qt++] = p - 1; }
+        if (i < W - 1 && M[p + 1] && !lab[p + 1]) { lab[p + 1] = id; queue[qt++] = p + 1; }
+        if (j > 0 && M[p - W] && !lab[p - W]) { lab[p - W] = id; queue[qt++] = p - W; }
+        if (j < H - 1 && M[p + W] && !lab[p + W]) { lab[p + W] = id; queue[qt++] = p + W; }
+      }
+      boxes.push({ id, n: qt, i0, i1, j0, j1, s });
+    }
+    return { lab, boxes };
+  }
+  function segD2(p, a, b) {
+    const dx = b[0] - a[0], dy = b[1] - a[1], l2 = dx * dx + dy * dy;
+    let t = l2 ? ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l2 : 0;
+    t = Math.max(0, Math.min(1, t));
+    const qx = a[0] + dx * t, qy = a[1] + dy * t;
+    return (p[0] - qx) * (p[0] - qx) + (p[1] - qy) * (p[1] - qy);
+  }
+  /* contour fermé simplifié (Douglas-Peucker sans récursion) */
+  function simplify(R, eps) {
+    const n = R.length;
+    if (n < 4) return R.slice();
+    let b = 0, best = -1;
+    for (let k = 1; k < n; k++) {
+      const d = (R[k][0] - R[0][0]) ** 2 + (R[k][1] - R[0][1]) ** 2;
+      if (d > best) { best = d; b = k; }
+    }
+    const keep = new Uint8Array(n);
+    keep[0] = keep[b] = 1;
+    const st = [[0, b], [b, n]];
+    while (st.length) {
+      const [s, e] = st.pop();
+      const A = R[s], B = R[e % n];
+      let m = -1, at = -1;
+      for (let k = s + 1; k < e; k++) {
+        const d = segD2(R[k], A, B);
+        if (d > m) { m = d; at = k; }
+      }
+      if (at > 0 && m > eps * eps) { keep[at] = 1; st.push([s, at], [at, e]); }
+    }
+    return R.filter((_, k) => keep[k]);
+  }
+  function areaOf(R) {
+    let a = 0;
+    for (let k = 0, m = R.length - 1; k < R.length; m = k++) a += R[m][0] * R[k][1] - R[k][0] * R[m][1];
+    return a / 2;
+  }
+  const DX = [1, 0, -1, 0], DY = [0, 1, 0, -1];
+  function trace(lab, bx) {
+    /* bords des cases du morceau, le morceau à gauche : contour extérieur dans le sens direct, trous dans l'autre */
+    const ex = [], ey = [], ed = [];
+    for (let j = bx.j0; j <= bx.j1; j++) {
+      for (let i = bx.i0; i <= bx.i1; i++) {
+        const p = j * W + i;
+        if (lab[p] !== bx.id) continue;
+        if (j === 0 || lab[p - W] !== bx.id) { ex.push(i); ey.push(j); ed.push(0); }
+        if (i === W - 1 || lab[p + 1] !== bx.id) { ex.push(i + 1); ey.push(j); ed.push(1); }
+        if (j === H - 1 || lab[p + W] !== bx.id) { ex.push(i + 1); ey.push(j + 1); ed.push(2); }
+        if (i === 0 || lab[p - 1] !== bx.id) { ex.push(i); ey.push(j + 1); ed.push(3); }
+      }
+    }
+    const ne = ed.length, from = new Map();
+    for (let e = 0; e < ne; e++) {
+      const key = ey[e] * (W + 1) + ex[e], had = from.get(key);
+      if (had === undefined) from.set(key, e);
+      else if (typeof had === 'number') from.set(key, [had, e]);
+      else had.push(e);
+    }
+    const used = new Uint8Array(ne), out = [];
+    for (let e0 = 0; e0 < ne; e0++) {
+      if (used[e0]) continue;
+      const mids = [];
+      let e = e0, guard = 0;
+      while (!used[e] && guard++ <= ne) {
+        used[e] = 1;
+        const d = ed[e], nx = ex[e] + DX[d], ny = ey[e] + DY[d];
+        /* milieu du côté de case : contour à 45° au lieu d'escaliers */
+        mids.push([gx + (ex[e] + nx) / 2 * c, gy + (ey[e] + ny) / 2 * c]);
+        const nxt = from.get(ny * (W + 1) + nx);
+        if (typeof nxt === 'number') e = nxt;
+        else if (nxt) {
+          /* deux morceaux qui se touchent par un coin : on tourne à gauche (ils restent séparés) */
+          const want = (d + 1) % 4;
+          let pick = nxt.find(q => ed[q] === want);
+          if (pick === undefined) pick = nxt.find(q => !used[q]);
+          if (pick === undefined) break;
+          e = pick;
+        } else break;
+      }
+      if (mids.length >= 4) out.push(mids);
+    }
+    return out;
+  }
+  /* deux segments qui se touchent ou se croisent */
+  function hit(a, b, p, q) {
+    const o = (u, w, x) => (w[0] - u[0]) * (x[1] - u[1]) - (w[1] - u[1]) * (x[0] - u[0]);
+    const on = (u, w, x) => Math.min(u[0], w[0]) - 1e-9 <= x[0] && x[0] <= Math.max(u[0], w[0]) + 1e-9 &&
+      Math.min(u[1], w[1]) - 1e-9 <= x[1] && x[1] <= Math.max(u[1], w[1]) + 1e-9;
+    const d1 = o(p, q, a), d2 = o(p, q, b), d3 = o(a, b, p), d4 = o(a, b, q);
+    if (((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) && ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0))) return true;
+    return (!d1 && on(p, q, a)) || (!d2 && on(p, q, b)) || (!d3 && on(a, b, p)) || (!d4 && on(a, b, q));
+  }
+  /* le sommet k (et ses deux segments) touche-t-il un autre segment du contour ? */
+  function badAt(R, k) {
+    const n = R.length;
+    for (const e of [(k + n - 1) % n, k]) {
+      const a = R[e], b = R[(e + 1) % n];
+      for (let m = 0; m < n; m++) {
+        if (m === e || (m + 1) % n === e || (e + 1) % n === m) continue;
+        if (hit(a, b, R[m], R[(m + 1) % n])) return true;
+      }
+    }
+    return false;
+  }
+  function badRing(R) {
+    for (let k = 0; k < R.length; k++) if (badAt(R, k)) return true;
+    return false;
+  }
+  /* contour propre : simplifié, sommets recalés sur les vrais bords (segs), sans se croiser */
+  function tidy(R, segs) {
+    const tol = Math.max(0.45, 0.9 * c);
+    function snapPt(p) {
+      const hits = [];
+      for (const s of segs) {
+        const dx = s[2] - s[0], dy = s[3] - s[1], l2 = dx * dx + dy * dy;
+        let t = ((p[0] - s[0]) * dx + (p[1] - s[1]) * dy) / l2;
+        t = Math.max(0, Math.min(1, t));
+        const qx = s[0] + dx * t, qy = s[1] + dy * t, d = Math.hypot(p[0] - qx, p[1] - qy);
+        if (d <= tol) hits.push({ s, d, q: [qx, qy] });
+      }
+      if (!hits.length) return p;
+      hits.sort((a, b) => a.d - b.d);
+      /* deux bords qui se croisent près du sommet : on prend le coin exact */
+      for (let a = 0; a < hits.length; a++) {
+        for (let b = a + 1; b < hits.length; b++) {
+          const s = hits[a].s, t = hits[b].s;
+          const ux = s[2] - s[0], uy = s[3] - s[1], wx = t[2] - t[0], wy = t[3] - t[1];
+          const den = ux * wy - uy * wx, nu = Math.hypot(ux, uy) * Math.hypot(wx, wy);
+          if (Math.abs(den) < 0.26 * nu) continue;
+          const k = ((t[0] - s[0]) * wy - (t[1] - s[1]) * wx) / den;
+          const X = [s[0] + ux * k, s[1] + uy * k];
+          if (Math.hypot(X[0] - p[0], X[1] - p[1]) <= 1.6 * tol) return X;
+        }
+      }
+      return hits[0].q;
+    }
+    let base = simplify(R, 0.6 * c);
+    if (base.length < 3 || badRing(base)) base = simplify(R, 0.15 * c);
+    if (base.length < 3 || badRing(base)) base = R.slice();
+    const s = base.slice();
+    for (let k = 0; k < s.length; k++) {
+      const p = s[k], q = snapPt(p);
+      if (q === p) continue;
+      s[k] = q;
+      if (badAt(s, k)) s[k] = p;
+    }
+    const t = [];
+    s.forEach(p => {
+      const q = [Math.round(p[0] * 100) / 100, Math.round(p[1] * 100) / 100];
+      if (!t.length || Math.hypot(q[0] - t[t.length - 1][0], q[1] - t[t.length - 1][1]) > 0.05) t.push(q);
+    });
+    if (t.length > 2 && Math.hypot(t[0][0] - t[t.length - 1][0], t[0][1] - t[t.length - 1][1]) <= 0.05) t.pop();
+    const fin = t.length >= 3 ? simplify(t, 0.08) : [];
+    if (fin.length >= 3 && !badRing(fin)) return fin;
+    return base.length >= 3 ? base : [];
+  }
+  /* contours (extérieur et trous) des morceaux d'au moins minArea m² */
+  function shapesOf(lab, boxes, segs, minArea) {
+    const out = [];
+    boxes.forEach(bx => {
+      if (bx.n * c * c < minArea) return;
+      let outer = null, oa = 0;
+      const holes = [];
+      trace(lab, bx).forEach(R => {
+        const a = areaOf(R);
+        if (a > oa) { outer = R; oa = a; }
+        else if (a < 0 && -a >= 25) holes.push(R);
+      });
+      if (!outer) return;
+      const o = tidy(outer, segs);
+      if (o.length < 3) return;
+      out.push({ id: bx.id, outer: o, holes: holes.map(h => tidy(h, segs)).filter(h => h.length >= 3), area: bx.n * c * c });
+    });
+    return out;
+  }
+  return { c, gx, gy, W, H, N, scan, dist2, label, shapesOf, areaOf, segD2 };
 }
-function redrawBlocs() {
-  if (!map) return;
-  if (blockLayer) map.removeLayer(blockLayer);
-  blockLayer = L.layerGroup().addTo(map);
-  ((opened && opened.blocks) || []).forEach(b => {
-    if (!b.polygon || b.polygon.length < 3) return;
-    L.polygon(b.polygon, { color: '#c62828', weight: 1.5, fillColor: '#43a047', fillOpacity: 0.45, interactive: false }).addTo(blockLayer);
+function blockShape(g) {
+  return Array.isArray(g) && g.length && Array.isArray(g[0]) && typeof g[0][0] === 'number' ? [g] : g;
+}
+function blockSegs(shapes) {
+  const segs = [];
+  shapes.forEach(s => s.forEach(g => {
+    for (let k = 0; k < g.length; k++) {
+      const a = g[k], b = g[(k + 1) % g.length];
+      if (a[0] !== b[0] || a[1] !== b[1]) segs.push([a[0], a[1], b[0], b[1]]);
+    }
+  }));
+  return segs;
+}
+/* v3.51 — Blocs d'un seul tenant.
+   Les tracés sont réunis sur une grille fine : les fentes plus étroites que 2·r entre deux tracés sont remplies,
+   puis tout est coupé au bord du territoire. Quand il ne reste du territoire que des bandes plus étroites que 2·r
+   (le long du bord, entre deux tracés…), le territoire entier devient vert.
+   items : tracés (une forme chacun, ou un simple contour) en mètres ; wall : contour du territoire en mètres (ou null).
+   Rend { comps: [{ outer, holes, area }], owners, wallArea, full } : owners[k] = morceaux (indices dans comps)
+   que le tracé k recouvre. Les contours rendus sont recalés sur les vrais bords des tracés et du territoire. */
+function uniteBlocks(items, wall, r) {
+  const shapes = items.map(g => (Array.isArray(g) && g.length ? blockShape(g) : null));
+  const owners = items.map(() => []);
+  const good = shapes.filter(s => s && s[0] && s[0].length >= 3);
+  if (!good.length) return { comps: [], owners, wallArea: 0, full: false };
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  good.forEach(s => s[0].forEach(p => {
+    if (p[0] < x0) x0 = p[0];
+    if (p[0] > x1) x1 = p[0];
+    if (p[1] < y0) y0 = p[1];
+    if (p[1] > y1) y1 = p[1];
+  }));
+  let wallArea = 0, a0 = Infinity, b0 = Infinity, a1 = -Infinity, b1 = -Infinity;
+  const hasWall = Array.isArray(wall) && wall.length >= 3;
+  if (hasWall) {
+    for (let k = 0, m = wall.length - 1; k < wall.length; m = k++) wallArea += wall[m][0] * wall[k][1] - wall[k][0] * wall[m][1];
+    wallArea = Math.abs(wallArea) / 2;
+    wall.forEach(p => { a0 = Math.min(a0, p[0]); a1 = Math.max(a1, p[0]); b0 = Math.min(b0, p[1]); b1 = Math.max(b1, p[1]); });
+    /* tracés qui couvrent une grande partie du territoire : la grille prend tout le territoire */
+    if ((x1 - x0) * (y1 - y0) >= 0.6 * (a1 - a0) * (b1 - b0)) {
+      x0 = Math.min(x0, a0); y0 = Math.min(y0, b0); x1 = Math.max(x1, a1); y1 = Math.max(y1, b1);
+    }
+  }
+  const pad = 2 * r + 4;
+  const G = blockGrid(x0 - pad, y0 - pad, x1 + pad, y1 + pad, 0.4, 4.5e5);
+  const N = G.N, c = G.c;
+  const U = new Uint8Array(N);
+  good.forEach(s => G.scan(s, p => { U[p] = 1; }));
+  let T = null;
+  if (hasWall) {
+    T = new Uint8Array(N);
+    G.scan([wall], p => { T[p] = 1; });
+  }
+  const R2 = (r / c) * (r / c);
+  const grow = G.dist2(U, 1);
+  const big = new Uint8Array(N);
+  for (let p = 0; p < N; p++) big[p] = grow[p] <= R2 ? 1 : 0;
+  const shrink = G.dist2(big, 0);
+  const IN = new Uint8Array(N);
+  let covered = 0;
+  for (let p = 0; p < N; p++) {
+    const v = (shrink[p] > R2 && (!T || T[p])) ? 1 : 0;
+    IN[p] = v;
+    covered += v;
+  }
+  /* territoire fini : ce qui reste n'est fait que de bandes étroites -> tout le territoire est vert */
+  let full = false;
+  if (T && wallArea > 0 && covered * c * c >= 0.85 * wallArea &&
+      a0 >= G.gx + r && b0 >= G.gy + r && a1 <= G.gx + (G.W - 1) * c - r && b1 <= G.gy + (G.H - 1) * c - r) {
+    const V = new Uint8Array(N);
+    for (let p = 0; p < N; p++) V[p] = (T[p] && !IN[p]) ? 1 : 0;
+    const room = G.dist2(V, 0);
+    let deep = false;
+    for (let p = 0; p < N && !deep; p++) if (V[p] && room[p] > R2) deep = true;
+    if (!deep) {
+      for (let p = 0; p < N; p++) if (T[p]) IN[p] = 1;
+      full = true;
+    }
+  }
+  const { lab, boxes } = G.label(IN);
+  const segs = blockSegs(hasWall ? good.concat([[wall]]) : good);
+  const found = G.shapesOf(lab, boxes, segs, 25);
+  const index = new Map();
+  found.forEach((cp, i) => index.set(cp.id, i));
+  const comps = found.map(cp => ({ outer: cp.outer, holes: cp.holes, area: cp.area }));
+  /* quels morceaux chaque tracé recouvre */
+  shapes.forEach((s, k) => {
+    if (!s || !s[0] || s[0].length < 3) return;
+    const cnt = new Map();
+    let all = 0;
+    G.scan(s, p => { all++; const l = lab[p]; if (l && index.has(l)) cnt.set(l, (cnt.get(l) || 0) + 1); });
+    const need = Math.min(10 / (c * c), Math.max(1, all * 0.05));
+    let best = -1, bestN = 0;
+    cnt.forEach((n, l) => {
+      if (n >= need) owners[k].push(index.get(l));
+      if (n > bestN) { bestN = n; best = index.get(l); }
+    });
+    if (!owners[k].length && best >= 0) owners[k].push(best);
   });
+  return { comps, owners, wallArea, full, cell: c };
 }
-function saveOpenedBlocks() {
-  if (!opened) return;
-  const row = rows.find(r => rowKey(r) === rowKey(opened));
-  if (row) row.blocks = opened.blocks;
-  save();
+/* v3.52 — Un seul trait qui ferme un bloc.
+   path : le trait du doigt en mètres ; blocks : formes vertes ; wall : contour du territoire (ou null).
+   Un bout du trait à moins de opt.tol mètres d'un bord (bord du territoire ou d'un bloc vert) y est rattaché ;
+   deux bouts proches l'un de l'autre referment une boucle. Le trait coupe la partie pas encore verte :
+   une boucle remplit son intérieur ; un trait d'un bord à l'autre remplit le plus petit côté.
+   Rend null si rien n'est fermé, sinon { fill: [formes], area, other: [formes] | null (l'autre côté), loop }. */
+function closeStroke(path, blocks, wall, opt) {
+  const pts = [];
+  path.forEach(p => { if (!pts.length || Math.hypot(p[0] - pts[pts.length - 1][0], p[1] - pts[pts.length - 1][1]) > 0.05) pts.push(p); });
+  if (pts.length < 2) return null;
+  const tol = opt && opt.tol ? opt.tol : 12;
+  const shapes = blocks.map(blockShape).filter(s => s && s[0] && s[0].length >= 3);
+  const ring = Array.isArray(wall) && wall.length >= 3 ? wall : null;
+  const inRing = (p, R) => {
+    let n = false;
+    for (let i = 0, j = R.length - 1; i < R.length; j = i++) {
+      if (((R[i][1] > p[1]) !== (R[j][1] > p[1])) && (p[0] < (R[j][0] - R[i][0]) * (p[1] - R[i][1]) / (R[j][1] - R[i][1]) + R[i][0])) n = !n;
+    }
+    return n;
+  };
+  const inShape = (p, s) => s.reduce((n, R) => (inRing(p, R) ? !n : n), false);
+  const sealed = p => (ring && !inRing(p, ring)) || shapes.some(s => inShape(p, s));
+  const edges = blockSegs(ring ? shapes.concat([[ring]]) : shapes);
+  function nearest(p) {
+    let best = null;
+    for (const s of edges) {
+      const dx = s[2] - s[0], dy = s[3] - s[1], l2 = dx * dx + dy * dy;
+      let t = ((p[0] - s[0]) * dx + (p[1] - s[1]) * dy) / l2;
+      t = Math.max(0, Math.min(1, t));
+      const q = [s[0] + dx * t, s[1] + dy * t], d = Math.hypot(p[0] - q[0], p[1] - q[1]);
+      if (!best || d < best.d) best = { q, d };
+    }
+    return best;
+  }
+  const lines = [];
+  for (let k = 0; k + 1 < pts.length; k++) lines.push([pts[k], pts[k + 1]]);
+  const A = pts[0], B = pts[pts.length - 1];
+  let len = 0;
+  for (let k = 0; k + 1 < pts.length; k++) len += Math.hypot(pts[k + 1][0] - pts[k][0], pts[k + 1][1] - pts[k][1]);
+  const gap = Math.hypot(B[0] - A[0], B[1] - A[1]);
+  const loop = pts.length >= 3 && gap <= tol && len >= Math.max(20, 3 * gap);
+  if (loop) lines.push([B, A]);
+  else {
+    [[A, pts[1]], [B, pts[pts.length - 2]]].forEach(([e, prev]) => {
+      if (sealed(e)) return;
+      const n = nearest(e);
+      if (!n || n.d > tol) return;
+      let dx = n.q[0] - e[0], dy = n.q[1] - e[1], L = Math.hypot(dx, dy);
+      if (L < 0.05) { dx = e[0] - prev[0]; dy = e[1] - prev[1]; L = Math.hypot(dx, dy) || 1; }
+      lines.push([e, [n.q[0] + dx / L * 3, n.q[1] + dy / L * 3]]);
+    });
+  }
+  /* grille : tout le territoire (ou les blocs et le trait s'il n'y a pas de contour) */
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  const take = p => { if (p[0] < x0) x0 = p[0]; if (p[0] > x1) x1 = p[0]; if (p[1] < y0) y0 = p[1]; if (p[1] > y1) y1 = p[1]; };
+  let pad = 4;
+  if (ring) ring.forEach(take);
+  else { pts.forEach(take); shapes.forEach(s => s[0].forEach(take)); pad = 30; }
+  const G = blockGrid(x0 - pad, y0 - pad, x1 + pad, y1 + pad, 0.5, 3.5e5);
+  const N = G.N, W = G.W, H = G.H, c = G.c;
+  const hw = Math.max(1.2, 0.9 * c);
+  const T = new Uint8Array(N);
+  if (ring) G.scan([ring], p => { T[p] = 1; });
+  else T.fill(1);
+  const Bm = new Uint8Array(N);
+  shapes.forEach(s => G.scan(s, p => { Bm[p] = 1; }));
+  const Lm = new Uint8Array(N);
+  lines.forEach(([a, b]) => {
+    const i0 = Math.max(0, Math.floor((Math.min(a[0], b[0]) - hw - G.gx) / c)), i1 = Math.min(W - 1, Math.ceil((Math.max(a[0], b[0]) + hw - G.gx) / c));
+    const j0 = Math.max(0, Math.floor((Math.min(a[1], b[1]) - hw - G.gy) / c)), j1 = Math.min(H - 1, Math.ceil((Math.max(a[1], b[1]) + hw - G.gy) / c));
+    for (let j = j0; j <= j1; j++) {
+      for (let i = i0; i <= i1; i++) {
+        if (G.segD2([G.gx + (i + 0.5) * c, G.gy + (j + 0.5) * c], a, b) <= hw * hw) Lm[j * W + i] = 1;
+      }
+    }
+  });
+  const F0 = new Uint8Array(N), F1 = new Uint8Array(N);
+  for (let p = 0; p < N; p++) { F0[p] = T[p] && !Bm[p] ? 1 : 0; F1[p] = F0[p] && !Lm[p] ? 1 : 0; }
+  const before = G.label(F0), after = G.label(F1);
+  /* bord de chaque morceau (pour sa largeur moyenne) */
+  const per = new Int32Array(after.boxes.length + 1);
+  for (let p = 0; p < N; p++) {
+    const id = after.lab[p];
+    if (!id) continue;
+    const i = p % W;
+    if (i === 0 || after.lab[p - 1] !== id) per[id]++;
+    if (i === W - 1 || after.lab[p + 1] !== id) per[id]++;
+    if (p < W || after.lab[p - W] !== id) per[id]++;
+    if (p >= N - W || after.lab[p + W] !== id) per[id]++;
+  }
+  let inside = null;
+  if (loop) {
+    inside = new Uint8Array(N);
+    G.scan([pts], p => { inside[p] = 1; });
+  }
+  const groups = new Map();
+  after.boxes.forEach(bx => {
+    const par = before.lab[bx.s];
+    if (!groups.has(par)) groups.set(par, []);
+    groups.get(par).push(bx);
+  });
+  const fill = new Set();
+  let other = null, splits = 0;
+  groups.forEach(list => {
+    if (list.length < 2) return;
+    splits++;
+    let pick;
+    if (loop) {
+      pick = list.filter(bx => {
+        let n = 0;
+        for (let j = bx.j0; j <= bx.j1; j++) for (let i = bx.i0; i <= bx.i1; i++) { const p = j * W + i; if (after.lab[p] === bx.id && inside[p]) n++; }
+        return n * 2 >= bx.n;
+      });
+    } else {
+      const sorted = list.slice().sort((a, b) => b.n - a.n);
+      pick = sorted.slice(1);
+    }
+    pick.forEach(bx => fill.add(bx.id));
+    const rest = list.filter(bx => !fill.has(bx.id));
+    if (rest.length === 1 && pick.length) other = rest[0];
+  });
+  if (!fill.size) return null;
+  /* il faut au moins un vrai morceau fermé : 30 m² et 4 m de large en moyenne */
+  let area = 0, real = false;
+  after.boxes.forEach(bx => {
+    if (!fill.has(bx.id)) return;
+    const a = bx.n * c * c, w = per[bx.id] ? 2 * bx.n * c / per[bx.id] : 0;
+    area += a;
+    if (a >= 30 && w >= 4) real = true;
+  });
+  if (!real) return null;
+  const segs = blockSegs(ring ? shapes.concat([[ring]]) : shapes);
+  /* le côté choisi, avec l'épaisseur du trait qui le borde */
+  function side(ids) {
+    const M = new Uint8Array(N);
+    for (let p = 0; p < N; p++) if (after.lab[p] && ids.has(after.lab[p])) M[p] = 1;
+    const steps = Math.ceil(2 * hw / c) + 1;
+    for (let s = 0; s < steps; s++) {
+      const add = [];
+      for (let p = 0; p < N; p++) {
+        if (M[p] || !Lm[p]) continue;
+        const i = p % W;
+        if ((i > 0 && M[p - 1]) || (i < W - 1 && M[p + 1]) || (p >= W && M[p - W]) || (p < N - W && M[p + W])) add.push(p);
+      }
+      if (!add.length) break;
+      add.forEach(p => { M[p] = 1; });
+    }
+    const L = G.label(M);
+    return G.shapesOf(L.lab, L.boxes, segs, 4).map(s => [s.outer].concat(s.holes));
+  }
+  const got = side(fill);
+  if (!got.length) return null;
+  return { fill: got, area, other: other && splits === 1 ? side(new Set([other.id])) : null, loop };
 }
-function paintBlocBtn() {
-  const b = document.getElementById('blocBtn');
-  if (!b) return;
-  const n = (opened && opened.blocks) ? opened.blocks.length : 0;
-  b.textContent = n ? 'Blocs ' + n : 'Blocs';
-  b.classList.toggle('on', blocOn);
+function todayISO() { return new Date().toISOString().slice(0, 10); }
+let blocTool = null, blocBound = false;
+function makeBlocTool(terr) {
+  const pts = territoryRing();
+  let mode = null, gesture = null, dragOff = false;
+  const box = map.getContainer();
+  /* messages des blocs : dans le même bandeau que les autres messages, un peu plus longtemps quand ils sont longs */
+  const say = msg => {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('on');
+    clearTimeout(toast._t);
+    toast._t = setTimeout(() => t.classList.remove('on'), Math.min(9000, 2600 + String(msg || '').length * 45));
+  };
+  const refreshUndo = () => {};
+  const paintLock = () => {};
+  function openSheet(list) {
+    const sb = document.getElementById('sheetBox');
+    sb.innerHTML = list.map((r, i) => '<button type="button" data-i="' + i + '">' + esc(r[0]) + '</button>').join('');
+    sb.querySelectorAll('button').forEach(b => b.onclick = () => { document.getElementById('sheet').classList.remove('on'); list[+b.dataset.i][1](); });
+    document.getElementById('sheet').classList.add('on');
+  }
+  function setMode(m) {
+    const was = mode;
+    if (was === 'blocks' && m !== 'blocks') { cut = null; clearDraft(); lastClose = null; }
+    if (gesture) endBlock(true);
+    mode = m;
+    if (mode === 'blocks') map.doubleClickZoom.disable(); else map.doubleClickZoom.enable();
+    redrawBlocks();
+    paintBlocsBtn();
+    if (mode === 'blocks') say('Un trait d’un bord à l’autre, ou une boucle, ferme le bloc. Au milieu : un côté, puis la largeur.');
+    else if (was === 'blocks') say('Tracé des blocs arrêté.');
+  }
+  /* blocs tracés avec l'ancienne version (rectangles verts, sans état) : ils comptent comme faits */
+  let blocks = cloneBlocks((Array.isArray(terr.blocks) ? terr.blocks : []).map(b => (b && b.done === undefined ? Object.assign({}, b, { done: true }) : b)));
+  let blockUndo = [];
+  let blockDraft = null;
+  let blockLayer = null;
+  let blockIgnoreUntil = 0;
+  let cut = null;
+  let dividers = (Array.isArray(terr.dividers) ? terr.dividers : []).map(s => ({ a: [+s.a[0], +s.a[1]], b: [+s.b[0], +s.b[1]] })).filter(s => s.a && s.b);
+  function cloneBlocks(src) {
+    return (src || []).map(b => {
+      const o = {
+        id: b.id,
+        name: b.name || '',
+        done: !!b.done,
+        doneAt: b.doneAt || '',
+        polygon: Array.isArray(b.polygon) ? b.polygon.map(pt => [+pt[0], +pt[1]]) : []
+      };
+      /* v3.51 : trous du bloc, et historique de ses tracés (chaque rectangle avec sa date) */
+      if (Array.isArray(b.holes) && b.holes.length) {
+        o.holes = b.holes.filter(h => Array.isArray(h) && h.length >= 3).map(h => h.map(pt => [+pt[0], +pt[1]]));
+      }
+      if (Array.isArray(b.parts) && b.parts.length) {
+        o.parts = b.parts.filter(p => p && Array.isArray(p.polygon) && p.polygon.length >= 3)
+          .map(p => {
+            const q = { polygon: p.polygon.map(pt => [+pt[0], +pt[1]]), at: p.at || '', t: +p.t || 0 };
+            if (Array.isArray(p.holes) && p.holes.length) {
+              q.holes = p.holes.filter(h => Array.isArray(h) && h.length >= 3).map(h => h.map(pt => [+pt[0], +pt[1]]));
+            }
+            return q;
+          });
+      }
+      return o;
+    }).filter(b => b.polygon.length >= 3);
+  }
+  /* v3.51 — Les tracés qui se touchent ne font qu'un seul bloc.
+     Chaque rectangle tracé reste dans son bloc (parts : contour et date) : c'est l'historique du bloc.
+     Le vert d'un bloc est l'union de ses rectangles, coupée au bord du territoire. Les fentes de moins de
+     2 × JOIN_R mètres, entre deux rectangles ou entre un rectangle et le bord du territoire, sont remplies :
+     deux tracés posés l'un contre l'autre deviennent un seul bloc ; un tracé posé plus loin fait un bloc à part,
+     qui rejoindra les autres quand un tracé les reliera. */
+  const JOIN_R = 6;
+  let joinedOld = false;
+  /* v3.52 : dernier bloc fermé d'un seul trait (pour prendre l'autre côté d'un toucher) */
+  let lastClose = null;
+  function joinOrigin(p) {
+    const a = pts.length >= 3 ? pts[0] : p;
+    return [Math.round(a[0] * 1000) / 1000, Math.round(a[1] * 1000) / 1000];
+  }
+  function backRing(ring, o) {
+    const r = [];
+    ring.forEach(q => {
+      const p = llOf(q, o);
+      if (!r.length || r[r.length - 1][0] !== p[0] || r[r.length - 1][1] !== p[1]) r.push(p);
+    });
+    if (r.length > 2 && r[0][0] === r[r.length - 1][0] && r[0][1] === r[r.length - 1][1]) r.pop();
+    return r;
+  }
+  function partsOf(b) {
+    if (!Array.isArray(b.parts) || !b.parts.length) {
+      b.parts = [{ polygon: b.polygon.map(p => [p[0], p[1]]), at: b.doneAt || '', t: +b.id || 0 }];
+    }
+    return b.parts;
+  }
+  function samePart(p, q) {
+    return p === q || (+p.t === +q.t && p.polygon.length === q.polygon.length &&
+      p.polygon.every((pt, i) => pt[0] === q.polygon[i][0] && pt[1] === q.polygon[i][1]));
+  }
+  function newBlockId() {
+    let id = Date.now();
+    blocks.forEach(b => { if (+b.id >= id) id = +b.id + 1; });
+    return id;
+  }
+  function inBlock(p, bl) {
+    return ringHolds(p, bl.polygon) && !(bl.holes || []).some(h => ringHolds(p, h));
+  }
+  /* morceaux d'un seul tenant formés par ces tracés (contours en latitude, longitude) */
+  function shapeParts(parts) {
+    const o = joinOrigin(parts[0].polygon[0]);
+    const wall = pts.length >= 3 ? pts.map(p => xyOf(p, o)) : null;
+    const res = uniteBlocks(parts.map(p => [p.polygon].concat(p.holes || []).map(r => r.map(q => xyOf(q, o)))), wall, JOIN_R);
+    const back = ring => backRing(ring, o);
+    const out = res.comps.map(cp => ({
+      polygon: back(cp.outer),
+      holes: cp.holes.map(back).filter(h => h.length >= 3),
+      share: res.full ? 1 : (res.wallArea ? cp.area / res.wallArea : 0),
+      parts: []
+    }));
+    parts.forEach((p, k) => res.owners[k].forEach(i => { if (!out[i].parts.includes(p)) out[i].parts.push(p); }));
+    return out.filter(b => b.parts.length && b.polygon.length >= 3);
+  }
+  /* le tracé touche le bloc, ou en passe à moins de 2 × JOIN_R mètres */
+  function nearBlock(poly, b) {
+    const ring = b.polygon;
+    if (!ring || ring.length < 3 || !poly || poly.length < 3) return false;
+    if (overlaps(poly, ring)) return true;
+    const lim = 2 * JOIN_R + 1;
+    return poly.some(p => distToRing(p, ring) <= lim) || ring.some(p => distToRing(p, poly) <= lim);
+  }
+  /* nouveaux tracés : ils rejoignent les blocs qu'ils touchent (ils ne font plus qu'un), sinon ils font un bloc à part */
+  function joinPart(part) { return joinParts([part]); }
+  function joinParts(fresh) {
+    const near = blocks.filter(b => fresh.some(f => nearBlock(f.polygon, b)));
+    const parts = fresh.slice();
+    near.forEach(b => partsOf(b).forEach(p => { if (!parts.some(q => samePart(p, q))) parts.push(p); }));
+    const shaped = shapeParts(parts);
+    const isNew = x => x.parts.some(p => fresh.includes(p));
+    const mine = shaped.filter(isNew);
+    if (!mine.length) return null;
+    const day = todayISO();
+    let nextId = newBlockId();
+    const made = shaped.map(x => {
+      if (!isNew(x)) {
+        /* morceau que le nouveau tracé ne touche pas : l'ancien bloc reste tel quel */
+        const same = near.find(b => b.parts.length === x.parts.length && b.parts.every(p => x.parts.includes(p)));
+        if (same) return same;
+        const from = near.find(b => b.parts.some(p => x.parts.includes(p)));
+        return { id: nextId++, name: '', done: from ? from.done : true, doneAt: from ? from.doneAt : day, polygon: x.polygon, holes: x.holes, parts: x.parts };
+      }
+      return { id: nextId++, name: '', done: true, doneAt: day, polygon: x.polygon, holes: x.holes, parts: x.parts };
+    });
+    const joined = near.filter(b => b.parts.some(p => mine.some(x => x.parts.includes(p)))).length;
+    blocks = blocks.filter(b => !near.includes(b)).concat(made);
+    /* tout vert seulement quand il ne reste vraiment rien (bandes étroites comprises) */
+    return { joined, full: mine.some(x => x.share >= 1) };
+  }
+  /* Anciens blocs (avant la v3.51) : chacun devient le premier tracé de son bloc, et ceux qui se touchent
+     ne font plus qu'un (Annuler les remet comme avant). */
+  function joinOldBlocks() {
+    if (!blocks.some(b => !Array.isArray(b.parts) || !b.parts.length)) return;
+    blocks.forEach(partsOf);
+    const n = blocks.length, up = blocks.map((_, i) => i);
+    const root = i => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; };
+    for (let i = 0; i < n; i++) {
+      for (let j = i + 1; j < n; j++) {
+        if (!!blocks[i].done === !!blocks[j].done && nearBlock(blocks[i].polygon, blocks[j])) up[root(i)] = root(j);
+      }
+    }
+    const groups = new Map();
+    blocks.forEach((b, i) => { const r = root(i); if (!groups.has(r)) groups.set(r, []); groups.get(r).push(b); });
+    if (![...groups.values()].some(g => g.length > 1)) { saveBlocks(); return; }
+    pushBlockUndo();
+    let nextId = newBlockId();
+    const out = [];
+    groups.forEach(g => {
+      if (g.length < 2) { out.push(g[0]); return; }
+      const parts = [];
+      g.forEach(b => b.parts.forEach(p => { if (!parts.some(q => samePart(p, q))) parts.push(p); }));
+      const shaped = shapeParts(parts);
+      if (!shaped.length) { g.forEach(b => out.push(b)); return; }
+      const last = g.reduce((d, b) => (b.doneAt > d ? b.doneAt : d), '');
+      shaped.forEach(x => {
+        const same = g.find(b => b.parts.length === x.parts.length && b.parts.every(p => x.parts.includes(p)));
+        out.push(same || { id: nextId++, name: '', done: !!g[0].done, doneAt: last, polygon: x.polygon, holes: x.holes, parts: x.parts });
+      });
+    });
+    blocks = out;
+    saveBlocks();
+    paintBlocsBtn();
+    paintLock();
+  }
+  function saveBlocks() {
+    terr.blocks = cloneBlocks(blocks);
+    terr.dividers = dividers.map(s => ({ a: [+s.a[0], +s.a[1]], b: [+s.b[0], +s.b[1]] }));
+    const row = rows.find(r => rowKey(r) === rowKey(terr));
+    if (row && row !== terr) { row.blocks = terr.blocks; row.dividers = terr.dividers; }
+    save();
+  }
+  function paintBlocsBtn() {
+    const b = document.getElementById('blocBtn');
+    if (!b) return;
+    const d = blocks.filter(x => x.done).length;
+    b.textContent = blocks.length ? ('Blocs ' + d + '/' + blocks.length) : 'Blocs';
+    b.classList.toggle('on', mode === 'blocks');
+  }
+  function pushBlockUndo() {
+    blockUndo.push({
+      blocks: cloneBlocks(blocks),
+      dividers: dividers.map(s => ({ a: [s.a[0], s.a[1]], b: [s.b[0], s.b[1]] }))
+    });
+    if (blockUndo.length > 30) blockUndo.shift();
+    refreshUndo();
+  }
+  function distToRing(p, ring) {
+    let best = Infinity;
+    for (let i = 0; i < ring.length; i++) {
+      const d = projSeg(p, ring[i], ring[(i + 1) % ring.length]).d;
+      if (d < best) best = d;
+    }
+    return best;
+  }
+  function coveredEdge(a, c, self) {
+    const mid = [(a[0] + c[0]) / 2, (a[1] + c[1]) / 2];
+    return blocks.some(bl => {
+      const ring = bl.polygon;
+      if (!ring || ring === self || ring.length < 3) return false;
+      const on = p => inBlock(p, bl) || distToRing(p, ring) < 6;
+      return on(mid);
+    });
+  }
+  function edgeOnWall(a, c, self) {
+    const rings = [];
+    if (pts.length >= 3) rings.push(pts);
+    blocks.forEach(bl => { if (bl.polygon && bl.polygon !== self && bl.polygon.length >= 2) rings.push(bl.polygon); });
+    const mid = [(a[0] + c[0]) / 2, (a[1] + c[1]) / 2];
+    return rings.some(ring => distToRing(a, ring) < 8 && distToRing(c, ring) < 8 && distToRing(mid, ring) < 8);
+  }
+  function meanWidth(poly) {
+    let per = 0;
+    for (let i = 0; i < poly.length; i++) per += meters(poly[i], poly[(i + 1) % poly.length]);
+    return per < 1 ? 0 : (polyArea(poly) * 2) / per;
+  }
+  let purgedOld = false;
+  let fittedOnce = false;
+  function ringMid(poly) {
+    let lat = 0, lng = 0;
+    poly.forEach(p => { lat += p[0]; lng += p[1]; });
+    return [lat / poly.length, lng / poly.length];
+  }
+  function ringHolds(ll, ring) {
+    const y = ll[0], x = ll[1];
+    let n = false;
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const yi = ring[i][0], xi = ring[i][1], yj = ring[j][0], xj = ring[j][1];
+      if (((yi > y) !== (yj > y)) && (x < (xj - xi) * (y - yi) / ((yj - yi) || 1e-12) + xi)) n = !n;
+    }
+    return n;
+  }
+  function sideOf(a, b, p) {
+    return (b[1] - a[1]) * (p[0] - a[0]) - (b[0] - a[0]) * (p[1] - a[1]);
+  }
+  function crossPt(p, q, sp, sq) {
+    const t = sp / (sp - sq);
+    return ll6([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]);
+  }
+  function clipHalf(poly, a, b, sideIn) {
+    const out = [];
+    const keep = s => (s > 0) === (sideIn > 0) || Math.abs(s) < 1e-12;
+    for (let i = 0; i < poly.length; i++) {
+      const p = poly[i], q = poly[(i + 1) % poly.length];
+      const sp = sideOf(a, b, p), sq = sideOf(a, b, q);
+      const pin = keep(sp), qin = keep(sq);
+      if (pin && qin) out.push(ll6(q));
+      else if (pin && !qin) out.push(crossPt(p, q, sp, sq));
+      else if (!pin && qin) { out.push(crossPt(p, q, sp, sq)); out.push(ll6(q)); }
+    }
+    return dedupeRing(out);
+  }
+  function clipConvex(subject, clip, inside) {
+    let poly = subject.slice();
+    for (let i = 0; i < clip.length; i++) {
+      const a = clip[i], b = clip[(i + 1) % clip.length];
+      const sideIn = sideOf(a, b, inside);
+      if (Math.abs(sideIn) < 1e-14) continue;
+      poly = clipHalf(poly, a, b, sideIn);
+      if (poly.length < 3) return [];
+    }
+    return polyArea(poly) > 40 ? [poly] : [];
+  }
+  function overlaps(a, b) {
+    if (a.some(p => ringHolds(p, b))) return true;
+    if (b.some(p => ringHolds(p, a))) return true;
+    for (let i = 0; i < a.length; i++) {
+      for (let j = 0; j < b.length; j++) {
+        if (segCross(a[i], a[(i + 1) % a.length], b[j], b[(j + 1) % b.length])) return true;
+      }
+    }
+    return false;
+  }
+  function wholeRect(poly) {
+    if (!poly || poly.length < 4 || polyArea(poly) < 80 || meanWidth(poly) < 12) return null;
+    if (pts.length >= 3 && ringHolds(ringMid(pts), pts)) {
+      const clipped = clipConvex(poly, pts, ringMid(pts));
+      if (clipped.length && clipped[0].length >= 4 && polyArea(clipped[0]) > polyArea(poly) * 0.55 && meanWidth(clipped[0]) >= 12) return clipped[0];
+      if (!ringHolds(ringMid(poly), pts)) return null;
+    }
+    return poly;
+  }
+  function redrawBlocks() {
+    if (!purgedOld) {
+      purgedOld = true;
+      if (blocks.some(b => b.name)) {
+        blocks = blocks.filter(b => !b.name);
+        dividers = [];
+        saveBlocks();
+      }
+    }
+    if (!fittedOnce) fittedOnce = true;
+    if (!joinedOld) { joinedOld = true; joinOldBlocks(); }
+    if (dividers.length) {
+      const open = cut && cut.pts && cut.pts.length >= 2 ? cut.pts : null;
+      const next = dividers.filter(s => {
+        if (!s || !s.a || !s.b) return false;
+        if (open && ((meters(s.a, open[0]) < 6 && meters(s.b, open[1]) < 6) || (meters(s.a, open[1]) < 6 && meters(s.b, open[0]) < 6))) return true;
+        return blocks.some(b => (b.polygon || []).some((p, i) => {
+          const q = b.polygon[(i + 1) % b.polygon.length];
+          return (meters(s.a, p) < 6 && meters(s.b, q) < 6) || (meters(s.a, q) < 6 && meters(s.b, p) < 6);
+        })) && !blocks.some(b => b.polygon && ringHolds([(s.a[0] + s.b[0]) / 2, (s.a[1] + s.b[1]) / 2], b.polygon));
+      });
+      if (next.length !== dividers.length) { dividers = next; saveBlocks(); }
+    }
+    if (blockLayer) { try { map.removeLayer(blockLayer); } catch (e) {} blockLayer = null; }
+    if (!map) return;
+    blockLayer = L.layerGroup().addTo(map);
+    const tapOK = !mode || mode === 'blocks';
+    blocks.forEach((b) => {
+      if (!b.polygon || b.polygon.length < 3) return;
+      const poly = L.polygon(b.holes && b.holes.length ? [b.polygon].concat(b.holes) : b.polygon, {
+        stroke: false,
+        fillColor: '#43a047',
+        fillOpacity: 0.5,
+        interactive: tapOK
+      }).addTo(blockLayer);
+      poly.on('click', (ev) => {
+        if (Date.now() < blockIgnoreUntil) return;
+        if (mode && mode !== 'blocks') return;
+        L.DomEvent.stop(ev);
+        toggleBlock(b.id);
+      });
+      const ring = b.polygon;
+      let run = null;
+      const style = { color: '#c62828', weight: 1.5, interactive: false };
+      for (let i = 0; i < ring.length; i++) {
+        const a = ring[i], c = ring[(i + 1) % ring.length];
+        const mid = [(a[0] + c[0]) / 2, (a[1] + c[1]) / 2];
+        const buried = blocks.some(bl => bl.polygon && bl.polygon !== ring && inBlock(mid, bl));
+        if (edgeOnWall(a, c, ring) || buried || coveredEdge(a, c, ring)) {
+          if (run && run.length >= 2) L.polyline(run, style).addTo(blockLayer);
+          run = null;
+        } else {
+          if (!run) run = [a];
+          run.push(c);
+        }
+      }
+      if (run && run.length >= 2) L.polyline(run, style).addTo(blockLayer);
+      /* bord des trous (parties pas encore faites au milieu du bloc) */
+      (b.holes || []).forEach(h => {
+        let seg = null;
+        for (let i = 0; i < h.length; i++) {
+          const a = h[i], c = h[(i + 1) % h.length];
+          if (edgeOnWall(a, c, ring)) {
+            if (seg && seg.length >= 2) L.polyline(seg, style).addTo(blockLayer);
+            seg = null;
+          } else {
+            if (!seg) seg = [a];
+            seg.push(c);
+          }
+        }
+        if (seg && seg.length >= 2) L.polyline(seg, style).addTo(blockLayer);
+      });
+    });
+    dividers.forEach(s => {
+      if (!s || !s.a || !s.b) return;
+      const same = blocks.some(b => (b.polygon || []).some((p, i) => {
+        const q = b.polygon[(i + 1) % b.polygon.length];
+        return (meters(s.a, p) < 4 && meters(s.b, q) < 4) || (meters(s.a, q) < 4 && meters(s.b, p) < 4);
+      }));
+      const mid = [(s.a[0] + s.b[0]) / 2, (s.a[1] + s.b[1]) / 2];
+      const inside = blocks.some(b => b.polygon && ringHolds(mid, b.polygon));
+      if (!same && !inside) L.polyline([s.a, s.b], { color: '#c62828', weight: 2, interactive: false }).addTo(blockLayer);
+    });
+  }
+  function toggleBlock(id) {
+    const b = blocks.find(x => x.id === id);
+    if (!b) return;
+    pushBlockUndo();
+    b.done = !b.done;
+    b.doneAt = b.done ? todayISO() : '';
+    saveBlocks();
+    redrawBlocks();
+    paintBlocsBtn();
+    paintLock();
+    const d = blocks.filter(x => x.done).length;
+    say(b.done
+      ? ('Bloc fait. ' + d + '/' + blocks.length)
+      : ('Bloc à refaire. ' + d + '/' + blocks.length));
+  }
+  function markAllBlocks(done) {
+    if (!blocks.length) return;
+    pushBlockUndo();
+    const day = todayISO();
+    blocks.forEach(b => { b.done = done; b.doneAt = done ? day : ''; });
+    saveBlocks();
+    redrawBlocks();
+    paintBlocsBtn();
+    paintLock();
+    say(done ? 'Tous les blocs sont verts.' : 'Tous les blocs sont à faire.');
+  }
+  function deleteLastBlock() {
+    if (!blocks.length && !dividers.length) { say('Aucun bloc.'); return; }
+    lastClose = null;
+    pushBlockUndo();
+    if (!blocks.length) dividers.pop();
+    else {
+      /* on retire le dernier tracé (rectangle ou trait) ; son bloc se refait avec les autres tracés */
+      let lastT = -Infinity;
+      blocks.forEach(b => partsOf(b).forEach(p => { if ((+p.t || 0) > lastT) lastT = +p.t || 0; }));
+      const isLast = p => (+p.t || 0) === lastT;
+      const hit = blocks.filter(b => b.parts.some(isLast));
+      let nextId = newBlockId();
+      const repl = [];
+      hit.forEach(b => {
+        const rest = b.parts.filter(p => !isLast(p));
+        if (rest.length) {
+          shapeParts(rest).forEach(x => repl.push({ id: nextId++, name: '', done: b.done, doneAt: b.doneAt, polygon: x.polygon, holes: x.holes, parts: x.parts }));
+        }
+      });
+      blocks = blocks.filter(b => !hit.includes(b)).concat(repl);
+    }
+    saveBlocks();
+    redrawBlocks();
+    paintBlocsBtn();
+    paintLock();
+    say('Dernier tracé effacé.');
+  }
+  function clearAllBlocks() {
+    if (!blocks.length && !dividers.length) { say('Aucun bloc.'); return; }
+    lastClose = null;
+    pushBlockUndo();
+    blocks = [];
+    dividers = [];
+    saveBlocks();
+    redrawBlocks();
+    paintBlocsBtn();
+    paintLock();
+    say('Blocs effacés. Annuler pour les retrouver.');
+  }
+  function undoBlock() {
+    lastClose = null;
+    if (cut) {
+      cut = null;
+      clearDraft();
+      if (blockUndo.length) {
+        const prev = blockUndo.pop();
+        if (Array.isArray(prev)) blocks = prev;
+        else { blocks = prev.blocks; dividers = prev.dividers || []; }
+      }
+      saveBlocks();
+      redrawBlocks();
+      paintBlocsBtn();
+      refreshUndo();
+      paintLock();
+      say('Ligne annulée.');
+      return;
+    }
+    if (!blockUndo.length) { say('Rien à annuler sur les blocs.'); return; }
+    const prev = blockUndo.pop();
+    if (Array.isArray(prev)) { blocks = prev; }
+    else { blocks = prev.blocks; dividers = prev.dividers || []; }
+    saveBlocks();
+    redrawBlocks();
+    paintBlocsBtn();
+    refreshUndo();
+    paintLock();
+    say('Retour en arrière.');
+  }
+  function openBlockMenu() {
+    const rows = [];
+    if (blocks.length) rows.push(['Effacer le dernier tracé', deleteLastBlock]);
+    if (blocks.length) rows.push(['Effacer tous les blocs', clearAllBlocks]);
+    if (blocks.some(b => !b.done)) rows.push(['Tout marquer fait', () => markAllBlocks(true)]);
+    if (blocks.some(b => b.done)) rows.push(['Tout remettre à faire', () => markAllBlocks(false)]);
+    rows.push(['Arrêter', () => setMode(null)]);
+    openSheet(rows);
+  }
+  function ll6(ll) { return [+Number(ll[0]).toFixed(6), +Number(ll[1]).toFixed(6)]; }
+  function projSeg(p, a, b) {
+    const cos = Math.cos(((+a[0] + +b[0]) * 0.5) * Math.PI / 180);
+    const ax = a[1] * 111320 * cos, ay = a[0] * 110540;
+    const bx = b[1] * 111320 * cos, by = b[0] * 110540;
+    const px = p[1] * 111320 * cos, py = p[0] * 110540;
+    const dx = bx - ax, dy = by - ay;
+    const len2 = dx * dx + dy * dy;
+    let t = len2 ? ((px - ax) * dx + (py - ay) * dy) / len2 : 0;
+    t = Math.max(0, Math.min(1, t));
+    return { t, ll: [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], d: Math.hypot(px - (ax + dx * t), py - (ay + dy * t)) };
+  }
+  function clearDraft() {
+    if (blockDraft) { try { map.removeLayer(blockDraft); } catch (e) {} blockDraft = null; }
+  }
+  function xyOf(p, o) {
+    const cos = Math.cos(o[0] * Math.PI / 180);
+    return [(p[1] - o[1]) * 111320 * cos, (p[0] - o[0]) * 110540];
+  }
+  function llOf(xy, o) {
+    const cos = Math.cos(o[0] * Math.PI / 180);
+    return ll6([o[0] + xy[1] / 110540, o[1] + xy[0] / (111320 * cos)]);
+  }
+  function segCross(a, b, c, d) {
+    function cr(p, q, r) { return (q[1] - p[1]) * (r[0] - p[0]) - (q[0] - p[0]) * (r[1] - p[1]); }
+    const c1 = cr(a, b, c), c2 = cr(a, b, d), c3 = cr(c, d, a), c4 = cr(c, d, b);
+    if (c1 === 0 || c2 === 0 || c3 === 0 || c4 === 0) return false;
+    return (c1 > 0) !== (c2 > 0) && (c3 > 0) !== (c4 > 0);
+  }
+  function selfCross(poly) {
+    const n = poly.length;
+    if (n < 4) return false;
+    for (let i = 0; i < n; i++) {
+      for (let j = i + 1; j < n; j++) {
+        const gap = Math.min(Math.abs(i - j), n - Math.abs(i - j));
+        if (gap <= 1) continue;
+        if (segCross(poly[i], poly[(i + 1) % n], poly[j], poly[(j + 1) % n])) return true;
+      }
+    }
+    return false;
+  }
+  function rectOf(a, b, p) {
+    const A = [0, 0], B = xyOf(b, a), P = xyOf(p, a);
+    const vx = B[0] - A[0], vy = B[1] - A[1];
+    const len = Math.hypot(vx, vy);
+    if (len < 4) return null;
+    const px = -vy / len, py = vx / len;
+    const width = (P[0] - B[0]) * px + (P[1] - B[1]) * py;
+    if (Math.abs(width) < 8) return null;
+    const poly = [ll6(a), ll6(b), llOf([B[0] + px * width, B[1] + py * width], a), llOf([px * width, py * width], a)];
+    return polyArea(poly) >= 40 ? poly : null;
+  }
+  function shapeNow(end) {
+    if (!cut || !cut.pts || cut.pts.length < 2) return null;
+    const box = rectOf(ll6(cut.pts[0]), ll6(cut.pts[1]), ll6(end));
+    if (!box || selfCross(box)) return null;
+    const solid = wholeRect(box);
+    if (!solid || selfCross(solid)) return null;
+    return solid;
+  }
+  function dropOpenDivider() {
+    if (!cut || !cut.pts || cut.pts.length < 2 || !dividers.length) return;
+    const d = dividers[dividers.length - 1];
+    if (meters(d.a, cut.pts[0]) < 8 && meters(d.b, cut.pts[1]) < 8) dividers.pop();
+    else if (meters(d.a, cut.pts[1]) < 8 && meters(d.b, cut.pts[0]) < 8) dividers.pop();
+  }
+  function paintCut(hover) {
+    clearDraft();
+    if (!cut || !cut.pts || !cut.pts.length) return;
+    blockDraft = L.layerGroup().addTo(map);
+    if (cut.pts.length >= 2 && hover) {
+      const fill = shapeNow(hover);
+      if (fill) {
+        L.polygon(fill, { color: '#c62828', weight: 1.5, fillColor: '#43a047', fillOpacity: 0.5, interactive: false }).addTo(blockDraft);
+        return;
+      }
+    }
+    const tip = hover ? ll6(hover) : null;
+    const shown = tip ? cut.pts.concat([tip]) : cut.pts.slice();
+    if (shown.length >= 2) L.polyline(shown, { color: '#c62828', weight: 1.5, interactive: false }).addTo(blockDraft);
+  }
+  /* v3.52 — Un seul trait ferme le bloc : d'un bord à l'autre (bord du territoire ou d'un bloc vert), ou en boucle.
+     Les bouts proches d'un bord y sont rattachés (point jaune). Sinon le trait devient le côté d'un rectangle. */
+  function strokeTol() {
+    const c = map.getCenter();
+    const mpp = 156543.03392 * Math.cos(c.lat * Math.PI / 180) / Math.pow(2, map.getZoom());
+    return Math.max(4, Math.min(45, 28 * mpp));
+  }
+  function pathLen(path) {
+    let d = 0;
+    for (let k = 1; k < path.length; k++) d += meters(path[k - 1], path[k]);
+    return d;
+  }
+  function attachPoint(p, tol) {
+    let best = null;
+    const rings = pts.length >= 3 ? [pts] : [];
+    blocks.forEach(b => { rings.push(b.polygon); (b.holes || []).forEach(h => rings.push(h)); });
+    rings.forEach(R => {
+      for (let i = 0; i < R.length; i++) {
+        const h = projSeg(p, R[i], R[(i + 1) % R.length]);
+        if (h.d <= tol && (!best || h.d < best.d)) best = h;
+      }
+    });
+    return best ? best.ll : null;
+  }
+  function paintPath(path) {
+    clearDraft();
+    if (!path || path.length < 2) return;
+    blockDraft = L.layerGroup().addTo(map);
+    L.polyline(path, { color: '#c62828', weight: 2.5, interactive: false }).addTo(blockDraft);
+    const dot = ll => L.circleMarker(ll, { radius: 7, color: '#111', weight: 2, fillColor: '#e6b325', fillOpacity: 1, interactive: false }).addTo(blockDraft);
+    const tol = strokeTol();
+    const A = path[0], B = path[path.length - 1], gap = meters(A, B);
+    if (path.length >= 3 && gap <= tol && pathLen(path) >= Math.max(20, 3 * gap)) { dot(A); return; }
+    [A, B].forEach(p => {
+      if ((pts.length >= 3 && !ringHolds(p, pts)) || blocks.some(b => inBlock(p, b))) { dot(p); return; }
+      const q = attachPoint(p, tol);
+      if (q) dot(q);
+    });
+  }
+  function finishBlocks() {
+    blockIgnoreUntil = Date.now() + 500;
+    cut = null;
+    clearDraft();
+    redrawBlocks();
+    saveBlocks();
+    paintBlocsBtn();
+    refreshUndo();
+    paintLock();
+  }
+  function closeMsg(r, canSwap) {
+    if (r.full) return 'Tout le territoire est vert.';
+    const n = blocks.length;
+    return 'Bloc fermé.' + (n > 1 ? ' ' + n + ' blocs en tout.' : ' Un seul bloc.') + (canSwap ? ' Pas le bon côté ? Touche l’autre côté.' : '');
+  }
+  function closeByStroke(path) {
+    const o = joinOrigin(path[0]);
+    const wall = pts.length >= 3 ? pts.map(p => xyOf(p, o)) : null;
+    const greens = blocks.map(b => [b.polygon].concat(b.holes || []).map(r => r.map(q => xyOf(q, o))));
+    let res = null;
+    try { res = closeStroke(path.map(q => xyOf(q, o)), greens, wall, { tol: strokeTol() }); } catch (err) { res = null; }
+    if (!res) return false;
+    const asPart = sh => {
+      const p = { polygon: backRing(sh[0], o) };
+      const holes = sh.slice(1).map(h => backRing(h, o)).filter(h => h.length >= 3);
+      if (holes.length) p.holes = holes;
+      return p;
+    };
+    const day = todayISO(), t = Date.now();
+    const fresh = res.fill.map(asPart).filter(p => p.polygon.length >= 3).map(p => Object.assign(p, { at: day, t }));
+    if (!fresh.length) return false;
+    const before = cloneBlocks(blocks);
+    pushBlockUndo();
+    const r = joinParts(fresh);
+    if (!r) { blockUndo.pop(); refreshUndo(); return false; }
+    const other = res.other ? res.other.map(asPart).filter(p => p.polygon.length >= 3) : [];
+    lastClose = other.length ? { before, other, t, until: Date.now() + 10000 } : null;
+    finishBlocks();
+    say(closeMsg(r, !!lastClose));
+    return true;
+  }
+  /* juste après un bloc fermé d'un trait : toucher l'autre côté le met en vert à la place */
+  function swapSide(ll) {
+    const lc = lastClose;
+    lastClose = null;
+    if (!lc || Date.now() > lc.until) return false;
+    if (!lc.other.some(x => ringHolds(ll, x.polygon) && !(x.holes || []).some(h => ringHolds(ll, h)))) return false;
+    const keep = blocks;
+    blocks = cloneBlocks(lc.before);
+    const day = todayISO();
+    const r = joinParts(lc.other.map(x => Object.assign({}, x, { at: day, t: lc.t })));
+    if (!r) { blocks = keep; return false; }
+    finishBlocks();
+    say(r.full ? 'Tout le territoire est vert.' : 'C’est l’autre côté qui est vert.' + (blocks.length > 1 ? ' ' + blocks.length + ' blocs en tout.' : ' Un seul bloc.'));
+    return true;
+  }
+  function placeCut(raw) {
+    if (!cut || !cut.pts || !cut.pts.length) return;
+    if (cut.pts.length === 1) {
+      const end = ll6(raw);
+      if (meters(cut.pts[0], end) < 8) { paintCut(null); return; }
+      cut.pts.push(end);
+      clearDraft();
+      paintCut(null);
+      say('Côté posé : le trait ne va pas d’un bord à l’autre. Tire le 2e trait pour la largeur.');
+      return;
+    }
+    const box = shapeNow(raw);
+    if (!box) {
+      paintCut(null);
+      say('Écarte le doigt : le rectangle se ferme au milieu.');
+      return;
+    }
+    /* v3.51 : le rectangle tracé est gardé tel quel (historique) et rejoint les blocs qu'il touche */
+    const drawn = rectOf(ll6(cut.pts[0]), ll6(cut.pts[1]), ll6(raw)) || box;
+    pushBlockUndo();
+    const res = joinPart({ polygon: drawn, at: todayISO(), t: Date.now() });
+    if (!res) {
+      blockUndo.pop();
+      refreshUndo();
+      paintCut(null);
+      say('Ce rectangle est en dehors du territoire.');
+      return;
+    }
+    dropOpenDivider();
+    blockIgnoreUntil = Date.now() + 500;
+    cut = null;
+    clearDraft();
+    redrawBlocks();
+    saveBlocks();
+    paintBlocsBtn();
+    refreshUndo();
+    paintLock();
+    const n = blocks.length;
+    let msg;
+    if (res.full) msg = 'Tout le territoire est vert.';
+    else if (res.joined >= 2) msg = 'Les ' + res.joined + ' blocs n’en font plus qu’un.' + (n > 1 ? ' ' + n + ' blocs en tout.' : '');
+    else if (res.joined === 1) msg = 'Ajouté au bloc.' + (n > 1 ? ' ' + n + ' blocs en tout.' : ' Un seul bloc.');
+    else if (n === 1) msg = 'Bloc tracé. Les prochains rectangles qui le touchent s’y ajoutent.';
+    else msg = 'Nouveau bloc à part : ' + n + ' blocs. Un tracé qui les relie n’en fera qu’un.';
+    say(msg);
+  }
+  function beginStraight(e, ll) {
+    const here = ll6(ll);
+    if (!cut) cut = { pts: [here], snaps: [null] };
+    const from = cut.pts[cut.pts.length - 1];
+    blockIgnoreUntil = Date.now() + 400;
+    /* v3.52 : le premier trait suit le doigt (il peut fermer le bloc à lui seul) */
+    const fresh = cut.pts.length < 2;
+    const path = fresh && meters(from, here) > 1 ? [from, here] : [here];
+    gesture = { kind: 'block', id: e.pointerId, downLL: from, lastLL: here, fresh, path, sx: e.clientX, sy: e.clientY };
+    map.dragging.disable();
+    dragOff = true;
+    try { box.setPointerCapture(e.pointerId); } catch (err) {}
+    if (fresh) paintPath(path); else paintCut(here);
+    refreshUndo();
+    return true;
+  }
+  function dedupeRing(poly) {
+    const out = [];
+    poly.forEach(p => {
+      const q = ll6(p);
+      if (!out.length || meters(out[out.length - 1], q) > 0.8) out.push(q);
+    });
+    if (out.length > 2 && meters(out[0], out[out.length - 1]) < 0.8) out.pop();
+    return out;
+  }
+  function polyArea(poly) {
+    if (poly.length < 3) return 0;
+    const cos = Math.cos(poly[0][0] * Math.PI / 180);
+    let a = 0;
+    for (let i = 0; i < poly.length; i++) {
+      const p = poly[i], q = poly[(i + 1) % poly.length];
+      a += (p[1] * 111320 * cos) * (q[0] * 110540) - (q[1] * 111320 * cos) * (p[0] * 110540);
+    }
+    return Math.abs(a) / 2;
+  }
+  function moveBlock(e) {
+    const g = gesture;
+    const r = box.getBoundingClientRect();
+    const q = map.containerPointToLatLng(L.point(e.clientX - r.left, e.clientY - r.top));
+    g.lastLL = [+q.lat.toFixed(6), +q.lng.toFixed(6)];
+    if (!g.fresh) { paintCut(g.lastLL); return; }
+    if (Math.hypot(e.clientX - g.sx, e.clientY - g.sy) >= 4) {
+      g.path.push(g.lastLL);
+      g.sx = e.clientX; g.sy = e.clientY;
+    }
+    const tip = g.path[g.path.length - 1];
+    paintPath(tip[0] === g.lastLL[0] && tip[1] === g.lastLL[1] ? g.path : g.path.concat([g.lastLL]));
+  }
+  function endBlock(pinch) {
+    const g = gesture;
+    gesture = null;
+    if (!g) return;
+    if (pinch) { cut = null; clearDraft(); return; }
+    if (g.fresh) {
+      const path = g.path.slice();
+      const tip = path[path.length - 1];
+      if (tip[0] !== g.lastLL[0] || tip[1] !== g.lastLL[1]) path.push(g.lastLL);
+      if (pathLen(path) < 8) { if (swapSide(g.lastLL)) return; }
+      else {
+        lastClose = null;
+        if (closeByStroke(path)) return;
+      }
+    } else lastClose = null;
+    placeCut(g.lastLL || g.downLL);
+  }
+  return {
+    terr,
+    on: () => mode === 'blocks',
+    setMode,
+    menu: () => openBlockMenu(),
+    undo: () => undoBlock(),
+    redraw: () => { redrawBlocks(); paintBlocsBtn(); },
+    begin: (e, ll) => beginStraight(e, ll),
+    owns: id => !!gesture && gesture.id === id,
+    move: e => moveBlock(e),
+    end: pinch => endBlock(pinch),
+    cancel: () => { if (gesture) endBlock(true); },
+    release: () => { if (dragOff) { dragOff = false; map.dragging.enable(); } },
+    dispose: () => {
+      if (gesture) endBlock(true);
+      clearDraft();
+      if (blockLayer) { try { map.removeLayer(blockLayer); } catch (e) {} blockLayer = null; }
+      if (dragOff) { dragOff = false; map.dragging.enable(); }
+      map.doubleClickZoom.enable();
+    }
+  };
 }
+/* doigts sur la carte, en mode Blocs : un doigt trace, deux doigts zooment */
 function bindBlocs() {
   if (blocBound || !map) return;
   blocBound = true;
   const el = map.getContainer();
+  const fingers = new Set();
   el.addEventListener('pointerdown', e => {
-    if (!blocOn || e.isPrimary === false) return;
-    const ll = map.mouseEventToLatLng(e);
-    if (!cut) cut = [snapVertex([ll.lat, ll.lng])];
-    blocPtr = e.pointerId;
-    map.dragging.disable();
-    try { el.setPointerCapture(e.pointerId); } catch (err) {}
-    paintDraft([ll.lat, ll.lng]);
+    const T = blocTool;
+    if (!T || !T.on()) return;
+    if (e.target.closest('.leaflet-control')) return;
+    if (e.isPrimary) fingers.clear();
+    fingers.add(e.pointerId);
+    if (fingers.size > 1) { T.cancel(); return; }
+    const r = el.getBoundingClientRect();
+    const ll = map.containerPointToLatLng(L.point(e.clientX - r.left, e.clientY - r.top));
+    T.begin(e, [+ll.lat.toFixed(6), +ll.lng.toFixed(6)]);
   });
-  el.addEventListener('pointermove', e => {
-    if (!blocOn || e.pointerId !== blocPtr) return;
-    const ll = map.mouseEventToLatLng(e);
-    paintDraft([ll.lat, ll.lng]);
-  });
-  el.addEventListener('pointerup', e => {
-    if (e.pointerId !== blocPtr) return;
-    blocPtr = null;
-    map.dragging.enable();
-    const ll = map.mouseEventToLatLng(e);
-    const end = ll6([ll.lat, ll.lng]);
-    if (!cut || !cut.length) return;
-    if (cut.length === 1) {
-      if (meters(cut[0], end) < 8) { paintDraft(null); return; }
-      cut.push(snapVertex(end));
-      paintDraft(null);
-      toast('Côté posé. Tire le 2e trait : le rectangle se ferme.');
-      return;
-    }
-    const box = rectOf(cut[0], cut[1], end);
-    clearDraft();
-    if (!box) { toast('Écarte le doigt pour fermer le rectangle.'); return; }
-    if (!opened.blocks) opened.blocks = [];
-    opened.blocks.push({ id: Date.now(), polygon: box });
-    cut = null;
-    saveOpenedBlocks();
-    redrawBlocs();
-    paintBlocBtn();
-    toast('Bloc fermé. Le vert couvre le rectangle.');
-  });
-  el.addEventListener('pointercancel', () => { blocPtr = null; if (map) map.dragging.enable(); });
+  el.addEventListener('pointermove', e => { const T = blocTool; if (T && T.owns(e.pointerId)) T.move(e); });
+  const up = e => {
+    fingers.delete(e.pointerId);
+    const T = blocTool;
+    if (T && T.owns(e.pointerId)) T.end(false);
+    if (!fingers.size && T) T.release();
+  };
+  el.addEventListener('pointerup', up);
+  el.addEventListener('pointercancel', up);
 }
 const OSM = '© OpenStreetMap';
 const IGN = 'https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&STYLE=normal&TILEMATRIXSET=PM&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}';
@@ -651,11 +1879,15 @@ const MAP_BASES = [
   { id:'photoign', label:'Photo IGN', url: IGN + '&LAYER=ORTHOIMAGERY.ORTHOPHOTOS&FORMAT=image/jpeg', max:19, attr:'© IGN' }
 ];
 let baseLayers = [], baseId = 'rues';
-function applyBase(id) {
+/* fonds de secours : jamais ceux de CARTO (Clair, Sombre, Hybride), qui demandent maintenant une clé payante
+   et affichent « API KEY REQUIRED » au lieu des rues */
+const BASE_NEXT = { rues: 'planign', planign: 'standard', standard: 'rues', satellite: 'photoign', photoign: 'satellite' };
+let baseDead = new Set();
+function applyBase(id, auto) {
   if (!map) return;
   const style = MAP_BASES.find(m => m.id === id) || MAP_BASES[1];
   baseId = style.id;
-  try { localStorage.setItem('procl-map', style.id); } catch (e) {}
+  if (!auto) { baseDead = new Set(); try { localStorage.setItem('procl-map', style.id); } catch (e) {} }
   baseLayers.forEach(l => map.removeLayer(l));
   baseLayers = [];
   const opt = { maxZoom: 22, maxNativeZoom: style.max, keepBuffer: 4, attribution: style.attr || OSM };
@@ -664,10 +1896,28 @@ function applyBase(id) {
   if (style.labels) baseLayers.push(L.tileLayer(style.labels, { maxZoom: 22, maxNativeZoom: 20, subdomains: 'abcd', keepBuffer: 4 }).addTo(map));
   const fondBtn = document.getElementById('fondBtn');
   if (fondBtn) fondBtn.textContent = style.label + ' ▾';
-  let fails = 0;
-  baseLayers[0].on('tileerror', () => {
+  /* aucune image du fond n'arrive (4 erreurs, ou rien au bout de 12 secondes) : on passe au fond suivant ;
+     le fond qui marche est gardé pour la prochaine fois */
+  let fails = 0, loaded = 0, timer = null;
+  const layer0 = baseLayers[0];
+  const giveUp = () => {
+    clearTimeout(timer);
+    if (loaded || baseId !== style.id || layer0 !== baseLayers[0] || navigator.onLine === false) return;
+    baseDead.add(style.id);
+    let next = BASE_NEXT[style.id], guard = 0;
+    while (next && baseDead.has(next) && guard++ < 10) next = BASE_NEXT[next];
+    if (!next || baseDead.has(next)) return;
+    const to = MAP_BASES.find(m => m.id === next);
+    toast('Fond « ' + style.label + ' » indisponible : fond « ' + to.label + ' ».');
+    applyBase(next, true);
+  };
+  layer0.on('tileloadstart', () => { if (!loaded && !timer) timer = setTimeout(giveUp, 12000); });
+  layer0.on('tileload', () => {
+    if (!loaded++) { clearTimeout(timer); if (auto) { try { localStorage.setItem('procl-map', style.id); } catch (e) {} } }
+  });
+  layer0.on('tileerror', () => {
     fails += 1;
-    if (fails === 4 && style.id !== 'rues') applyBase('rues');
+    if (fails === 4) giveUp();
   });
 }
 function openFond() {
@@ -676,18 +1926,9 @@ function openFond() {
   box.querySelectorAll('button').forEach(b => b.onclick = () => { applyBase(b.dataset.id); document.getElementById('sheet').classList.remove('on'); });
   document.getElementById('sheet').classList.add('on');
 }
-function openMap(t) {
-  opened = t;
-  show('mapScreen');
-  if (!map) {
-    map = L.map('map', { zoomControl: false, maxZoom: 22, zoomSnap: 0.1, zoomDelta: 1 });
-    applyBase(localStorage.getItem('procl-map') || 'rues');
-    L.control.scale({ imperial: false, position: 'bottomleft' }).addTo(map);
-  }
-  if (layer) { map.removeLayer(layer); layer = null; }
-  const poly = t.mapView && Array.isArray(t.mapView.polygon) ? t.mapView.polygon : [];
-  if (poly.length >= 3) {
-    layer = L.polygon(poly, { color: '#43a047', weight: 3, fill: false, interactive: false }).addTo(map);
+function frameMap(t) {
+  mapFramed = t;
+  if (layer) {
     map.fitBounds(layer.getBounds(), { padding: [24, 24] });
   } else if (t.mapView && t.mapView.lat) {
     map.setView([t.mapView.lat, t.mapView.lng], t.mapView.zoom || 16);
@@ -695,11 +1936,33 @@ function openMap(t) {
     map.setView([49.443, 1.099], 12);
     toast('Ce territoire n’a pas encore de contour.');
   }
+}
+function openMap(t) {
+  opened = t;
+  show('mapScreen');
+  if (!map) {
+    map = L.map('map', { zoomControl: false, maxZoom: 22, zoomSnap: 0.1, zoomDelta: 1 });
+    let saved = localStorage.getItem('procl-map') || 'rues';
+    if (saved === 'clair' && localStorage.getItem('procl-map-27') !== '1') saved = 'rues';
+    try { localStorage.setItem('procl-map-27', '1'); } catch (e) {}
+    applyBase(saved);
+    L.control.scale({ imperial: false, position: 'bottomleft' }).addTo(map);
+  }
+  if (layer) { map.removeLayer(layer); layer = null; }
+  const poly = t.mapView && Array.isArray(t.mapView.polygon) ? t.mapView.polygon : [];
+  if (poly.length >= 3) layer = L.polygon(poly, { color: '#43a047', weight: 3, fill: false, interactive: false }).addTo(map);
+  /* cadrage tout de suite si la carte est à l'écran, sinon au premier affichage de l'onglet Carte */
+  mapFramed = null;
+  map.invalidateSize();
+  if (map.getContainer().clientWidth > 0) frameMap(t);
   setTimeout(() => map.invalidateSize(), 60);
   setTimeout(() => map.invalidateSize(), 400);
-  redrawBlocs();
+  if (!blocTool || blocTool.terr !== t) {
+    if (blocTool) blocTool.dispose();
+    blocTool = makeBlocTool(t);
+  }
+  blocTool.redraw();
   bindBlocs();
-  paintBlocBtn();
 }
 function accept(data) {
   if (!data || data.kind !== 'proclamation' || !data.territory || Array.isArray(data.territories)) {
@@ -750,32 +2013,22 @@ document.getElementById('sheet').onclick = (e) => { if (e.target.id === 'sheet')
 document.getElementById('zMapIn').onclick = () => { if (map) map.zoomIn(); };
 document.getElementById('zMapOut').onclick = () => { if (map) map.zoomOut(); };
 document.getElementById('blocBtn').onclick = () => {
-  blocOn = !blocOn;
-  cut = null;
-  clearDraft();
-  if (map) map.dragging.enable();
-  paintBlocBtn();
-  if (blocOn) {
-    showView('map');
-    if (opened) openMap(opened);
-    toast('1er trait : un côté. 2e trait : le rectangle, même au milieu.');
-  } else toast('Tracé des blocs arrêté.');
+  if (!opened) return;
+  showView('map');
+  if (!blocTool || blocTool.terr !== opened) openMap(opened);
+  if (blocTool.on()) blocTool.menu();
+  else blocTool.setMode('blocks');
 };
 document.getElementById('blocUndo').onclick = () => {
-  if (!opened || !opened.blocks || !opened.blocks.length) { toast('Aucun bloc à enlever.'); return; }
-  opened.blocks.pop();
-  cut = null;
-  clearDraft();
-  saveOpenedBlocks();
-  redrawBlocs();
-  paintBlocBtn();
+  if (!opened || !blocTool) { toast('Aucun bloc à enlever.'); return; }
+  blocTool.undo();
 };
 document.getElementById('viewFs').onclick = () => setFs(!isFs());
 paintFs();
 document.getElementById('back').onclick = () => show('home');
 document.getElementById('mapBack').onclick = () => show('home');
 document.getElementById('tabPlan').onclick = () => showView('plan');
-document.getElementById('tabMap').onclick = () => { showView('map'); if (opened) openMap(opened); };
+document.getElementById('tabMap').onclick = () => { showView('map'); if (opened && (!blocTool || blocTool.terr !== opened)) openMap(opened); };
 function importPayload(data) {
   if (typeof data === 'string') {
     try { data = JSON.parse(data); } catch (e) { toast('Ce texte n’est pas un territoire.'); return; }
