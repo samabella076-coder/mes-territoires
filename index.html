@@ -93,6 +93,12 @@ body.fs .zoomfloat { left:max(16px, env(safe-area-inset-left)); bottom:calc(120p
 .sheet-box { position:absolute; right:12px; top:64px; width:min(280px, 86%); max-height:70vh; overflow:auto; background:#2e2e2e; border-radius:2px; box-shadow:0 10px 30px rgba(0,0,0,.5); }
 .sheet-box button { display:block; width:100%; text-align:left; background:transparent; color:#fff; border:0; border-bottom:1px solid #3d3d3d; padding:16px 18px; font-size:16px; }
 #fondBtn { flex:1; margin:0; min-height:44px; border:0; border-radius:10px; background:#2a2a2a; color:#fff; font-weight:600; }
+.planblocs { position:absolute; left:0; top:0; width:100%; height:100%; pointer-events:none; overflow:visible; }
+/* v31 : le message laisse passer les doigts (tracer, Blocs, Annuler) même quand il est affiché */
+.toast { pointer-events:none; }
+#map .fond-clair { filter: saturate(.35) brightness(1.08) contrast(.95); }
+#map .fond-sombre { filter: invert(1) hue-rotate(180deg) saturate(.6) brightness(.95) contrast(.9); }
+#map.fond-nuit { background:#1e1e1e; }
 </style>
 </head>
 <body>
@@ -347,6 +353,7 @@ function getPlan(key) {
 }
 let mapFramed = null;
 function showView(which) {
+  blocsView(which);
   document.getElementById('tabPlan').classList.toggle('on', which === 'plan');
   document.getElementById('tabMap').classList.toggle('on', which === 'map');
   document.getElementById('planBox').classList.toggle('on', which === 'plan');
@@ -429,7 +436,7 @@ function wirePlan(box, stage) {
       if (lastMid) { tx += m.x - lastMid.x; ty += m.y - lastMid.y; apply(); }
       lastDist = d;
       lastMid = m;
-    } else if (scale > 1 && pan) {
+    } else if (scale > 1 && pan && !box.blocDrag) {
       tx += e.clientX - pan.x;
       ty += e.clientY - pan.y;
       pan = { x: e.clientX, y: e.clientY };
@@ -465,6 +472,7 @@ function render() {
 function esc(s) { return String(s).replace(/[&<>"]/g, c => ({'&':'&','<':'<','>':'>','"':'"'}[c])); }
 async function openItem(t) {
   opened = t;
+  planDrop();
   show('mapScreen');
   const box = document.getElementById('planBox');
   box.innerHTML = '<p class="empty">Chargement du plan…</p>';
@@ -473,6 +481,7 @@ async function openItem(t) {
     box.innerHTML = '<div class="planstage" id="planStage"><img alt="Plan"></div><div class="zoomfloat"><button id="zIn" type="button">+</button><button id="zReset" type="button">1×</button><button id="zOut" type="button">−</button></div><button id="pFs" class="fsfloat" type="button" aria-label="Plein écran"></button>';
     box.querySelector('img').src = img;
     wirePlan(box, document.getElementById('planStage'));
+    planBlocsOpen(t, img);
     const pFs = document.getElementById('pFs');
     pFs.addEventListener('pointerdown', e => e.stopPropagation());
     pFs.onclick = () => setFs(!isFs());
@@ -1035,7 +1044,10 @@ function closeStroke(path, blocks, wall, opt) {
 }
 function todayISO() { return new Date().toISOString().slice(0, 10); }
 let blocTool = null, blocBound = false;
-function makeBlocTool(terr) {
+function leafletMap() { return map; }
+function makeBlocTool(terr, pv) {
+  /* v29 : le même outil sert pour la carte (Leaflet) et pour le plan (pv : le plan vu comme une carte) */
+  const map = pv ? pv.map : leafletMap(), L = pv ? pv.L : window.L;
   const pts = territoryRing();
   let mode = null, gesture = null, dragOff = false;
   const box = map.getContainer();
@@ -1063,7 +1075,7 @@ function makeBlocTool(terr) {
     if (mode === 'blocks') map.doubleClickZoom.disable(); else map.doubleClickZoom.enable();
     redrawBlocks();
     paintBlocsBtn();
-    if (mode === 'blocks') say('Un trait d’un bord à l’autre, ou une boucle, ferme le bloc. Au milieu : un côté, puis la largeur.');
+    if (mode === 'blocks') say('Un trait d’un bord à l’autre, ou une boucle, ferme le bloc. Le trait se met droit quand tu lèves le doigt : reprends-le au bout pour tourner. Retouche « Blocs » pour effacer ou arrêter.');
     else if (was === 'blocks') say('Tracé des blocs arrêté.');
   }
   /* blocs tracés avec l'ancienne version (rectangles verts, sans état) : ils comptent comme faits */
@@ -1495,19 +1507,13 @@ function makeBlocTool(terr) {
   function undoBlock() {
     lastClose = null;
     if (cut) {
-      cut = null;
-      clearDraft();
-      if (blockUndo.length) {
-        const prev = blockUndo.pop();
-        if (Array.isArray(prev)) blocks = prev;
-        else { blocks = prev.blocks; dividers = prev.dividers || []; }
-      }
-      saveBlocks();
-      redrawBlocks();
-      paintBlocsBtn();
+      /* v30 : Annuler enlève le dernier bout du trait en attente ; les blocs déjà faits ne bougent pas */
+      const back = Array.isArray(cut.prev) && cut.prev.length ? cut.prev[cut.prev.length - 1] : null;
+      cut = back ? { path: back, prev: cut.prev.slice(0, -1) } : null;
+      paintOpen();
       refreshUndo();
       paintLock();
-      say('Ligne annulée.');
+      say(cut ? 'Dernier bout du trait effacé.' : 'Trait effacé.');
       return;
     }
     if (!blockUndo.length) { say('Rien à annuler sur les blocs.'); return; }
@@ -1752,19 +1758,66 @@ function makeBlocTool(terr) {
     else msg = 'Nouveau bloc à part : ' + n + ' blocs. Un tracé qui les relie n’en fera qu’un.';
     say(msg);
   }
+  /* v30 — Le trait suit le doigt : il part toujours de là où on pose le doigt, et reste tel qu'on l'a tracé.
+     S'il ne ferme pas de bloc, il reste à l'écran (le trait en attente) : on le reprend par un de ses bouts,
+     en levant le doigt autant de fois qu'on veut, jusqu'au bord, jusqu'au vert, ou jusqu'à son début (boucle). */
+  function openPath() { return cut && Array.isArray(cut.path) && cut.path.length >= 2 ? cut.path : null; }
+  function paintOpen() {
+    clearDraft();
+    const open = openPath();
+    if (open) paintPath(open);
+  }
+  /* fin du trait : il ferme le bloc, sinon il reste en attente */
+  /* v31 — en levant le doigt, le trait se met droit : les ondulations du doigt s'effacent, les vrais coins restent
+     (un trait à peu près droit devient une ligne droite ; un trait en L garde son coin ; une boucle reste une boucle) */
+  function straighten(points) {
+    if (points.length < 3) return points.slice();
+    const c = map.getCenter();
+    const mpp = 156543.03392 * Math.cos(c.lat * Math.PI / 180) / Math.pow(2, map.getZoom());
+    const o = points[0];
+    const xy = points.map((p, i) => { const q = xyOf(p, o); return [q[0], q[1], i]; });
+    const chord = Math.hypot(xy[xy.length - 1][0], xy[xy.length - 1][1]);
+    const eps = Math.max(1.5, 14 * mpp, 0.12 * chord);
+    return douglas(xy, eps).map(q => points[q[2]]);
+  }
+  function endStroke(g, pinch) {
+    if (pinch) { paintOpen(); return; }
+    let path = g.path.slice();
+    const tip = path[path.length - 1];
+    if (tip[0] !== g.lastLL[0] || tip[1] !== g.lastLL[1]) path.push(g.lastLL);
+    const k = Math.max(0, g.from - 1);
+    if (pathLen(path.slice(k)) < 8) {
+      /* un toucher : l'autre côté du bloc qu'on vient de fermer ; sinon rien ne change */
+      if (!g.cont && swapSide(g.lastLL)) return;
+      paintOpen();
+      return;
+    }
+    path = path.slice(0, k).concat(straighten(path.slice(k)));
+    lastClose = null;
+    const before = openPath() ? { path: cut.path, prev: cut.prev || [] } : null;
+    if (closeByStroke(path)) return;
+    cut = { path, prev: g.cont && before ? before.prev.concat([before.path]) : [] };
+    paintOpen();
+    refreshUndo();
+    say('Trait pas encore fermé : reprends-le par un bout, jusqu’au bord ou jusqu’à son début.');
+  }
   function beginStraight(e, ll) {
     const here = ll6(ll);
-    if (!cut) cut = { pts: [here], snaps: [null] };
-    const from = cut.pts[cut.pts.length - 1];
     blockIgnoreUntil = Date.now() + 400;
-    /* v3.52 : le premier trait suit le doigt (il peut fermer le bloc à lui seul) */
-    const fresh = cut.pts.length < 2;
-    const path = fresh && meters(from, here) > 1 ? [from, here] : [here];
-    gesture = { kind: 'block', id: e.pointerId, downLL: from, lastLL: here, fresh, path, sx: e.clientX, sy: e.clientY };
+    const open = openPath();
+    let path = [here], cont = false;
+    if (open) {
+      const tol = strokeTol();
+      const dA = meters(open[0], here), dB = meters(open[open.length - 1], here);
+      if (dB <= tol && dB <= dA) { path = open.slice(); cont = true; }
+      else if (dA <= tol) { path = open.slice().reverse(); cont = true; }
+      if (cont && meters(path[path.length - 1], here) > 1) path.push(here);
+    }
+    gesture = { kind: 'block', id: e.pointerId, downLL: here, lastLL: here, fresh: true, cont, from: cont ? path.length : 1, path, sx: e.clientX, sy: e.clientY };
     map.dragging.disable();
     dragOff = true;
     try { box.setPointerCapture(e.pointerId); } catch (err) {}
-    if (fresh) paintPath(path); else paintCut(here);
+    paintPath(path);
     refreshUndo();
     return true;
   }
@@ -1792,7 +1845,6 @@ function makeBlocTool(terr) {
     const r = box.getBoundingClientRect();
     const q = map.containerPointToLatLng(L.point(e.clientX - r.left, e.clientY - r.top));
     g.lastLL = [+q.lat.toFixed(6), +q.lng.toFixed(6)];
-    if (!g.fresh) { paintCut(g.lastLL); return; }
     if (Math.hypot(e.clientX - g.sx, e.clientY - g.sy) >= 4) {
       g.path.push(g.lastLL);
       g.sx = e.clientX; g.sy = e.clientY;
@@ -1804,26 +1856,38 @@ function makeBlocTool(terr) {
     const g = gesture;
     gesture = null;
     if (!g) return;
-    if (pinch) { cut = null; clearDraft(); return; }
-    if (g.fresh) {
-      const path = g.path.slice();
-      const tip = path[path.length - 1];
-      if (tip[0] !== g.lastLL[0] || tip[1] !== g.lastLL[1]) path.push(g.lastLL);
-      if (pathLen(path) < 8) { if (swapSide(g.lastLL)) return; }
-      else {
-        lastClose = null;
-        if (closeByStroke(path)) return;
-      }
-    } else lastClose = null;
-    placeCut(g.lastLL || g.downLL);
+    endStroke(g, pinch);
   }
   return {
     terr,
     on: () => mode === 'blocks',
     setMode,
     menu: () => openBlockMenu(),
-    undo: () => undoBlock(),
+    /* Annuler : défait ce qui vient d'être fait ; s'il n'y a rien à défaire (blocs tracés une autre fois),
+       efface le dernier tracé, comme avant (et encore le suivant à chaque appui) */
+    undo: () => {
+      if (cut || blockUndo.length) { undoBlock(); return; }
+      if (!blocks.length && !dividers.length) { say('Aucun bloc à enlever.'); return; }
+      deleteLastBlock();
+      blockUndo.pop();
+    },
     redraw: () => { redrawBlocks(); paintBlocsBtn(); },
+    /* v29 : relit les blocs, s'ils ont été tracés entre-temps sur l'autre onglet (plan ou carte) */
+    reload: () => {
+      if (gesture) endBlock(true);
+      const src = cloneBlocks((Array.isArray(terr.blocks) ? terr.blocks : []).map(b => (b && b.done === undefined ? Object.assign({}, b, { done: true }) : b)));
+      const dv = (Array.isArray(terr.dividers) ? terr.dividers : []).map(s => ({ a: [+s.a[0], +s.a[1]], b: [+s.b[0], +s.b[1]] })).filter(s => s.a && s.b);
+      if (JSON.stringify(src) !== JSON.stringify(cloneBlocks(blocks)) || JSON.stringify(dv) !== JSON.stringify(dividers)) {
+        blocks = src;
+        dividers = dv;
+        blockUndo = [];
+        cut = null;
+        lastClose = null;
+        clearDraft();
+      }
+      redrawBlocks();
+      paintBlocsBtn();
+    },
     begin: (e, ll) => beginStraight(e, ll),
     owns: id => !!gesture && gesture.id === id,
     move: e => moveBlock(e),
@@ -1838,6 +1902,1101 @@ function makeBlocTool(terr) {
       map.doubleClickZoom.enable();
     }
   };
+}
+/* v29 — Contour du territoire sur l'image du plan (même lecture que dans l'appli Territoires). */
+function douglas(pts, eps) {
+  if (pts.length < 3) return pts;
+  const eps2 = eps * eps;
+  function d2(a, b, p) {
+    const dx = b[0] - a[0], dy = b[1] - a[1];
+    if (!dx && !dy) return (p[0] - a[0]) ** 2 + (p[1] - a[1]) ** 2;
+    let t = ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy);
+    t = Math.max(0, Math.min(1, t));
+    const qx = a[0] + t * dx, qy = a[1] + t * dy;
+    return (p[0] - qx) ** 2 + (p[1] - qy) ** 2;
+  }
+  const keep = new Array(pts.length).fill(false);
+  keep[0] = keep[pts.length - 1] = true;
+  function rec(a, b) {
+    let m = -1, idx = -1;
+    for (let i = a + 1; i < b; i++) {
+      const dd = d2(pts[a], pts[b], pts[i]);
+      if (dd > m) { m = dd; idx = i; }
+    }
+    if (m > eps2 && idx > 0) { keep[idx] = true; rec(a, idx); rec(idx, b); }
+  }
+  rec(0, pts.length - 1);
+  return pts.filter((_, i) => keep[i]);
+}
+function detectPlanPolygonOld(src) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      const w = 280;
+      const h = Math.max(40, Math.round(img.height * (w / img.width)));
+      const c = document.createElement('canvas');
+      c.width = w; c.height = h;
+      const ctx = c.getContext('2d', { willReadFrequently: true });
+      ctx.drawImage(img, 0, 0, w, h);
+      const data = ctx.getImageData(0, 0, w, h).data;
+      const border = new Uint8Array(w * h);
+      for (let i = 0, p = 0; i < data.length; i += 4, p++) {
+        const r = data[i], g = data[i + 1], b = data[i + 2];
+        if (g > r + 15 && g > b + 8 && g > 70 && g < 210 && r < 170 && b < 180) border[p] = 1;
+      }
+      let wall = border;
+      for (let n = 0; n < 2; n++) {
+        const nxt = new Uint8Array(wall);
+        for (let y = 1; y < h - 1; y++) {
+          for (let x = 1; x < w - 1; x++) {
+            const p = y * w + x;
+            if (!wall[p]) continue;
+            nxt[p] = nxt[p - 1] = nxt[p + 1] = nxt[p - w] = nxt[p + w] = 1;
+            nxt[p - w - 1] = nxt[p - w + 1] = nxt[p + w - 1] = nxt[p + w + 1] = 1;
+          }
+        }
+        wall = nxt;
+      }
+      const out = new Uint8Array(w * h);
+      const stack = [];
+      function push(x, y) {
+        if (x < 0 || y < 0 || x >= w || y >= h) return;
+        const p = y * w + x;
+        if (out[p] || wall[p]) return;
+        out[p] = 1;
+        stack.push(p);
+      }
+      for (let x = 0; x < w; x++) { push(x, 0); push(x, h - 1); }
+      for (let y = 0; y < h; y++) { push(0, y); push(w - 1, y); }
+      while (stack.length) {
+        const p = stack.pop();
+        const x = p % w, y = (p / w) | 0;
+        push(x + 1, y); push(x - 1, y); push(x, y + 1); push(x, y - 1);
+      }
+      const seen = new Uint8Array(w * h);
+      let best = [];
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          const p = y * w + x;
+          if (seen[p] || out[p] || wall[p]) continue;
+          const comp = [];
+          const st = [p];
+          seen[p] = 1;
+          while (st.length) {
+            const q = st.pop();
+            comp.push(q);
+            const qx = q % w;
+            for (const nb of [q + 1, q - 1, q + w, q - w]) {
+              if (nb < 0 || nb >= w * h || seen[nb] || out[nb] || wall[nb]) continue;
+              if (Math.abs((nb % w) - qx) > 1) continue;
+              seen[nb] = 1;
+              st.push(nb);
+            }
+          }
+          if (comp.length > best.length) best = comp;
+        }
+      }
+      if (best.length < 80) { resolve(null); return; }
+      const mask = new Uint8Array(w * h);
+      best.forEach(p => { mask[p] = 1; });
+      /* Le trait vert a été épaissi de 2 pixels pour boucher ses trous : on rend ces 2 pixels à l'intérieur,
+         pour que le contour suive le milieu du trait du plan (avant, il passait environ 9 m à l'intérieur). */
+      let edge = mask;
+      for (let n = 0; n < 2; n++) {
+        const nxt = new Uint8Array(edge);
+        for (let y = 1; y < h - 1; y++) {
+          for (let x = 1; x < w - 1; x++) {
+            const p = y * w + x;
+            if (!edge[p]) continue;
+            nxt[p - 1] = nxt[p + 1] = nxt[p - w] = nxt[p + w] = 1;
+            nxt[p - w - 1] = nxt[p - w + 1] = nxt[p + w - 1] = nxt[p + w + 1] = 1;
+          }
+        }
+        edge = nxt;
+      }
+      let sx = -1, sy = -1;
+      for (let y = 0; y < h && sx < 0; y++) {
+        for (let x = 0; x < w; x++) if (edge[y * w + x]) { sx = x; sy = y; break; }
+      }
+      const dirs = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]];
+      let x = sx, y = sy, d = 4;
+      const path = [[x, y]];
+      for (let step = 0; step < w * h * 2; step++) {
+        let found = false;
+        for (let k = 0; k < 8; k++) {
+          const nd = (d + 1 + k) % 8;
+          const nx = x + dirs[nd][0], ny = y + dirs[nd][1];
+          if (nx < 0 || ny < 0 || nx >= w || ny >= h || !edge[ny * w + nx]) continue;
+          x = nx; y = ny;
+          path.push([x, y]);
+          d = (nd + 4) % 8;
+          found = true;
+          break;
+        }
+        if (!found) break;
+        if (x === sx && y === sy && path.length > 20) break;
+      }
+      if (path.length < 20) { resolve(null); return; }
+      const stepN = Math.max(1, Math.floor(path.length / 400));
+      const samp = [];
+      for (let i = 0; i < path.length; i += stepN) samp.push(path[i]);
+      const simp = douglas(samp, 1.05);
+      const park = new Uint8Array(w * h);
+      for (let i = 0, p = 0; i < data.length; i += 4, p++) {
+        const r = data[i], g = data[i + 1], b = data[i + 2];
+        if (g > r + 18 && g > b + 12 && g > 145 && g < 230 && r < 210) park[p] = 1;
+      }
+      const seenP = new Uint8Array(w * h);
+      const blobs = [];
+      for (let i = 0; i < w * h; i++) {
+        if (!park[i] || seenP[i]) continue;
+        const comp = [];
+        const st = [i];
+        seenP[i] = 1;
+        while (st.length) {
+          const q = st.pop();
+          comp.push(q);
+          const qx = q % w;
+          for (const n of [q + 1, q - 1, q + w, q - w]) {
+            if (n < 0 || n >= w * h || seenP[n] || !park[n]) continue;
+            if (Math.abs((n % w) - qx) > 1) continue;
+            seenP[n] = 1;
+            st.push(n);
+          }
+        }
+        if (comp.length < 12) continue;
+        let sx = 0, sy = 0, inside = 0;
+        comp.forEach(q => { sx += q % w; sy += (q / w) | 0; if (mask[q]) inside++; });
+        blobs.push({ n: comp.length, x: sx / comp.length / w, y: sy / comp.length / h, inside: inside / comp.length });
+      }
+      blobs.sort((a, b) => b.n - a.n);
+      const outer = blobs.find(b => b.inside < 0.25) || null;
+      const inner = blobs.filter(b => b.inside > 0.6 && (!outer || b.n < outer.n * 0.4)).sort((a, b) => a.x - b.x)[0] || null;
+      resolve({
+        pts: simp.map(([px, py]) => [(px + 0.5) / w, (py + 0.5) / h]),
+        w: img.width,
+        h: img.height,
+        inner: inner ? [inner.x, inner.y] : null,
+        outer: outer ? [outer.x, outer.y] : null
+      });
+    };
+    img.onerror = () => reject(new Error('image'));
+    img.src = src;
+  });
+}
+function detectPlanPink(src) {
+  /* Contour du territoire sur le plan (v3.1). Les plans ont le dehors teinté d'une couleur, le territoire
+     non teinté, et un trait de la couleur du dehors (plus foncé) entre les deux. Styles connus :
+     - vert (Bihorel, Cléon, Déville-lès-Rouen, Elbeuf) : dehors vert, trait vert, territoire rose ; l'eau qui touche le bord est dehors ;
+     - violet (Bois-Guillaume, Bonsecours, Canteleu, Le Vaudreuil, Petit-Couronne…) : dehors violet ou relief gris, trait violet, territoire beige ;
+     - bleu (Caudebec-lès-Elbeuf, Darnétal, Grand-Quevilly, Incarville, Louviers, Rouen) : dehors bleu-gris, trait bleu, territoire beige, rivières bleu ciel ;
+     - rose (Grand-Couronne, Oissel) : dehors rose (relief brun), trait rose foncé, territoire beige ;
+     - autre teinte : la teinte du dehors et celle du territoire sont mesurées sur le plan.
+     On « inonde » le dehors depuis le bord du plan ; ce qui reste et contient la couleur du territoire = le territoire. */
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const k = Math.min(1, 1400 / Math.max(img.width, img.height));
+        const w = Math.max(40, Math.round(img.width * k)), h = Math.max(40, Math.round(img.height * k));
+        const unit = Math.max(w, h) / 1358;               // réglages faits sur des plans de 1358 px de haut
+        const c = document.createElement('canvas');
+        c.width = w; c.height = h;
+        const ctx = c.getContext('2d', { willReadFrequently: true });
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(0, 0, w, h);
+        ctx.drawImage(img, 0, 0, w, h);
+        const data = ctx.getImageData(0, 0, w, h).data;
+        const N = w * h;
+        const queue = new Int32Array(N);
+        let qh = 0, qt = 0;
+        /* remplissage 4-voisins depuis les pixels déjà marqués dans « mark » (file déjà remplie), à travers « ok » */
+        const spread = (mark, ok, label) => {
+          while (qh < qt) {
+            const p = queue[qh++], x = p % w;
+            if (x > 0 && ok(p - 1) && !mark[p - 1]) { mark[p - 1] = label; queue[qt++] = p - 1; }
+            if (x < w - 1 && ok(p + 1) && !mark[p + 1]) { mark[p + 1] = label; queue[qt++] = p + 1; }
+            if (p >= w && ok(p - w) && !mark[p - w]) { mark[p - w] = label; queue[qt++] = p - w; }
+            if (p < N - w && ok(p + w) && !mark[p + w]) { mark[p + w] = label; queue[qt++] = p + w; }
+          }
+        };
+        /* trous bouchés : tout ce que le bord de l'image ne peut pas atteindre sans traverser la zone */
+        const fillHoles = (reg) => {
+          const seen = new Uint8Array(N);
+          qh = 0; qt = 0;
+          const seed = p => { if (!reg[p] && !seen[p]) { seen[p] = 1; queue[qt++] = p; } };
+          for (let x = 0; x < w; x++) { seed(x); seed(N - w + x); }
+          for (let y = 0; y < h; y++) { seed(y * w); seed(y * w + w - 1); }
+          spread(seen, p => !reg[p], 1);
+          const res = new Uint8Array(N);
+          for (let p = 0; p < N; p++) res[p] = seen[p] ? 0 : 1;
+          return res;
+        };
+        /* distance (chanfrein 1 / √2) au plus proche pixel où mask vaut 1 */
+        const dist = (mask) => {
+          const d = new Float32Array(N), S2 = Math.SQRT2;
+          for (let p = 0; p < N; p++) d[p] = mask[p] ? 0 : 1e9;
+          for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+            const p = y * w + x;
+            let v = d[p];
+            if (x > 0 && d[p - 1] + 1 < v) v = d[p - 1] + 1;
+            if (y > 0) {
+              if (d[p - w] + 1 < v) v = d[p - w] + 1;
+              if (x > 0 && d[p - w - 1] + S2 < v) v = d[p - w - 1] + S2;
+              if (x < w - 1 && d[p - w + 1] + S2 < v) v = d[p - w + 1] + S2;
+            }
+            d[p] = v;
+          }
+          for (let y = h - 1; y >= 0; y--) for (let x = w - 1; x >= 0; x--) {
+            const p = y * w + x;
+            let v = d[p];
+            if (x < w - 1 && d[p + 1] + 1 < v) v = d[p + 1] + 1;
+            if (y < h - 1) {
+              if (d[p + w] + 1 < v) v = d[p + w] + 1;
+              if (x < w - 1 && d[p + w + 1] + S2 < v) v = d[p + w + 1] + S2;
+              if (x > 0 && d[p + w - 1] + S2 < v) v = d[p + w - 1] + S2;
+            }
+            d[p] = v;
+          }
+          return d;
+        };
+        /* teinte du dehors : couleur médiane d'une bande près du bord du plan */
+        const hr = new Uint32Array(256), hg = new Uint32Array(256), hb = new Uint32Array(256);
+        let nr = 0;
+        const r0 = Math.round(30 * unit), r1 = Math.round(60 * unit);
+        for (let y = r0; y < h - r0; y++) for (let x = r0; x < w - r0; x++) {
+          if (x >= r1 && x < w - r1 && y >= r1 && y < h - r1) continue;
+          const i = (y * w + x) * 4, L = (data[i] + data[i + 1] + data[i + 2]) / 3;
+          if (L <= 120 || L >= 245) continue;
+          hr[data[i]]++; hg[data[i + 1]]++; hb[data[i + 2]]++; nr++;
+        }
+        if (nr < 100) { resolve(null); return; }
+        const med = hh => { let s = 0; for (let v = 0; v < 256; v++) { s += hh[v]; if (s * 2 >= nr) return v; } return 255; };
+        const cr = med(hr), cg = med(hg), cb = med(hb);
+        const cu = cr - cg, cv = cb - cg, Lout = (cr + cg + cb) / 3;
+
+        const run = (style) => {
+          const pass = new Uint8Array(N), cue = new Uint8Array(N), line = new Uint8Array(N);
+          const wat = style === 'vert' ? new Uint8Array(N) : null;
+          let gen = null;
+          if (style === 'autre') {
+            /* couleur du territoire : la couleur claire la plus fréquente qui n'est pas celle du dehors */
+            const hist = new Uint32Array(64 * 64);
+            for (let i = 0; i < N * 4; i += 4) {
+              const r = data[i], g = data[i + 1], b = data[i + 2], L = (r + g + b) / 3;
+              if (L < 200 || L > 248) continue;
+              const u = r - g, v = b - g, du = u - cu, dv = v - cv;
+              if (du * du + dv * dv <= 64) continue;
+              const iu = Math.max(0, Math.min(63, (u + 64) >> 1)), iv = Math.max(0, Math.min(63, (v + 64) >> 1));
+              hist[iu * 64 + iv]++;
+            }
+            let bi = 0;
+            for (let j = 1; j < hist.length; j++) if (hist[j] > hist[bi]) bi = j;
+            if (!hist[bi]) return null;
+            const ciu = Math.floor(bi / 64) * 2 - 64 + 1, civ = (bi % 64) * 2 - 64 + 1;
+            const du = cu - ciu, dv = cv - civ, n2 = du * du + dv * dv;
+            if (n2 < 64) return null;
+            gen = { ciu, civ, du, dv, n2, nd: Math.sqrt(n2) };
+          }
+          let cueTotal = 0;
+          for (let i = 0, p = 0; p < N; i += 4, p++) {
+            const r = data[i], g = data[i + 1], b = data[i + 2], L = (r + g + b) / 3;
+            const blue = b - r >= 40 && b >= g - 10;
+            let isLine, isPass, isCue;
+            if (style === 'vert') {
+              isLine = g - r >= 35 && g - b >= 15 && r < 140 && g > 110 && g < 200;
+              /* un parc clair non teinté est dans le territoire (teinté, il est plus sombre) */
+              isPass = !isLine && !blue && g - r >= 6 && !(g - b >= 40 && L >= 190);
+              isCue = r - g >= 4 && r > 150;
+              if (blue && !isLine) wat[p] = 1;
+            } else if (style === 'bleu') {
+              /* trait bleu « droit » (B−G grand devant G−R) ; les rivières, bleu ciel (R−G très négatif), n'en sont pas */
+              const u = r - g, v = b - g;
+              isLine = v >= 25 && u <= -12 && L < 205 && v + 6 >= 1.2 * (6 - u);
+              const sat = u <= -40 && v >= 25;
+              isPass = !isLine && !sat && ((v >= 3 && u <= 1) || (u <= -6 && v >= -40 && v < 3 && L <= 205));
+              isCue = u >= 3 && v <= -3 && L >= 200;
+            } else if (style === 'rose') {
+              /* dehors rose ; le relief teinté devient brun (plus sombre que les maisons beiges du territoire) */
+              const u = r - g, v = b - g;
+              isLine = u >= 35 && v >= -6 && L < 196;
+              isPass = !isLine && !blue && ((u >= 22 && v >= -14) || (u >= 14 && v >= 2) || (u >= 10 && v >= -22 && v < -8 && L <= 199));
+              isCue = u >= 3 && u <= 12 && v <= -3 && L >= 205;
+            } else if (style === 'violet') {
+              const u = r - g, v = b - g;
+              /* trait violet, ou trait violet posé sur une rivière (bleu-violet) */
+              isLine = (v >= 25 && u >= 10 && g < 190 && L < 200) || (v >= 55 && u > -22 && u < 12 && L < 170);
+              isPass = !isLine && !blue && ((v >= 3 && u >= 3) || (L <= 195 && u >= -7 && u <= 7 && v >= -9 && v <= 2));
+              isCue = u >= 5 && v <= -4 && L >= 205;
+            } else {
+              const u = r - g, v = b - g;
+              const t = ((u - gen.ciu) * gen.du + (v - gen.civ) * gen.dv) / gen.n2;
+              const ex = ((u - cu) * gen.du + (v - cv) * gen.dv) / gen.nd;
+              isLine = ex >= Math.max(12, 0.8 * gen.nd) && L <= Lout - 20;
+              isPass = !isLine && !blue && t >= 0.5;
+              const eu = u - gen.ciu, ev = v - gen.civ;
+              isCue = eu * eu + ev * ev <= 36 && L >= 180;
+            }
+            if (isLine) line[p] = 1;
+            if (isPass) pass[p] = 1;
+            if (isCue) { cue[p] = 1; cueTotal++; }
+          }
+          if (cueTotal < 400 * unit * unit) return null;
+          /* 1) le dehors : parti des zones teintées près du bord (le plan a souvent un cadre blanc) */
+          const outside = new Uint8Array(N);
+          const m = Math.max(4, Math.round(40 * unit));
+          qh = 0; qt = 0;
+          for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+            if (x >= m && x < w - m && y >= m && y < h - m) continue;
+            const p = y * w + x;
+            if (pass[p] && !outside[p]) { outside[p] = 1; queue[qt++] = p; }
+          }
+          spread(outside, p => pass[p] === 1, 1);
+          if (wat) {
+            /* l'eau qui touche le bord du plan (Seine, étangs) est dehors aussi ; une mare dans le territoire non */
+            qh = 0; qt = 0;
+            for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+              if (x >= m && x < w - m && y >= m && y < h - m) continue;
+              const p = y * w + x;
+              if (wat[p] && !outside[p]) { outside[p] = 1; queue[qt++] = p; }
+            }
+            spread(outside, p => wat[p] === 1, 1);
+          }
+          const inonde = outside.slice();
+          /* … et le cadre blanc autour du plan (avec son trait gris) : sinon un territoire qui touche le bord l'avale.
+             Plans violets : le cadre est la marge blanche autour de la carte (le relief gris ne doit pas en faire partie). */
+          if (style === 'violet' || style === 'bleu' || style === 'rose') {
+            const white = p => { const i = p * 4; return Math.min(data[i], data[i + 1], data[i + 2]) >= 235; };
+            const ya = Math.floor(h * 0.1), yb = Math.floor(h * 0.9), xa = Math.floor(w * 0.1), xb = Math.floor(w * 0.9);
+            const colW = x => { let n = 0; for (let y = ya; y < yb; y++) if (white(y * w + x)) n++; return n / Math.max(1, yb - ya); };
+            const rowW = y => { let n = 0; for (let x = xa; x < xb; x++) if (white(y * w + x)) n++; return n / Math.max(1, xb - xa); };
+            let x0 = 0, x1 = w - 1, y0 = 0, y1 = h - 1;
+            while (x0 < w / 4 && colW(x0) >= 0.9) x0++;
+            while (x1 > w * 3 / 4 && colW(x1) >= 0.9) x1--;
+            while (y0 < h / 4 && rowW(y0) >= 0.9) y0++;
+            while (y1 > h * 3 / 4 && rowW(y1) >= 0.9) y1--;
+            for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+              if (x < x0 + 2 || x > x1 - 2 || y < y0 + 2 || y > y1 - 2) outside[y * w + x] = 1;
+            }
+          }
+          const grey = p => {
+            const i = p * 4, r = data[i], g = data[i + 1], b = data[i + 2];
+            return !cue[p] && !line[p] && Math.max(Math.abs(r - g), Math.abs(b - g), Math.abs(r - b)) <= 12;
+          };
+          if (style !== 'violet' && style !== 'bleu' && style !== 'rose') {
+            qh = 0; qt = 0;
+            const seedG = p => { if (!outside[p] && grey(p)) { outside[p] = 1; queue[qt++] = p; } };
+            for (let x = 0; x < w; x++) { seedG(x); seedG(N - w + x); }
+            for (let y = 0; y < h; y++) { seedG(y * w); seedG(y * w + w - 1); }
+            spread(outside, grey, 1);
+          }
+          /* 2) le trait sépare le dedans du dehors : sauf pour le style vert (déjà réglé ainsi), on l'épaissit un peu
+                pour boucher les petites coupures (écritures) ; ce qui est derrière lui reste dehors, même non teinté */
+          const K = style === 'vert' ? 0 : 4 * unit;
+          let barrier = outside;
+          if (K) {
+            const dl = dist(line);
+            barrier = new Uint8Array(N);
+            for (let p = 0; p < N; p++) barrier[p] = outside[p] || dl[p] <= K ? 1 : 0;
+          }
+          /* 3) parmi ce qui reste, le morceau qui contient le plus de la couleur du territoire */
+          const lab = new Int32Array(N);
+          const free = p => !barrier[p];
+          let bestLab = 0, bestCue = 0, cur = 0;
+          for (let s = 0; s < N; s++) {
+            if (barrier[s] || lab[s]) continue;
+            cur++;
+            qh = 0; qt = 0;
+            lab[s] = cur; queue[qt++] = s;
+            spread(lab, free, cur);
+            let cnt = 0;
+            for (let i = 0; i < qt; i++) if (cue[queue[i]]) cnt++;
+            if (cnt > bestCue) { bestCue = cnt; bestLab = cur; }
+          }
+          if (!bestLab || bestCue < 0.6 * cueTotal) return null;
+          let reg = new Uint8Array(N);
+          for (let p = 0; p < N; p++) if (lab[p] === bestLab) reg[p] = 1;
+          if (K) {
+            /* poches de dehors entrées par un trou du trait (écriture posée dessus, rivière au coin) : on les coupe
+               avec un trait deux fois plus épais ; les morceaux sans la couleur du territoire partent, avec la bande
+               qui les longe (chaque pixel de la zone suit le morceau le plus proche) */
+            const dl2 = dist(line), core = new Int32Array(N), sizes = [0], cues = [0];
+            let nc = 0, mainL = 0, mainCue = -1;
+            for (let s = 0; s < N; s++) {
+              if (!reg[s] || core[s] || dl2[s] <= 2 * K) continue;
+              nc++;
+              qh = 0; qt = 0;
+              core[s] = nc; queue[qt++] = s;
+              spread(core, p => reg[p] === 1 && dl2[p] > 2 * K, nc);
+              let c = 0;
+              for (let i = 0; i < qt; i++) if (cue[queue[i]]) c++;
+              sizes.push(qt); cues.push(c);
+              if (c > mainCue) { mainCue = c; mainL = nc; }
+            }
+            const drop = new Uint8Array(nc + 1);
+            let any = false;
+            for (let l = 1; l <= nc; l++) {
+              if (l !== mainL && sizes[l] >= 150 * unit * unit && cues[l] < 0.1 * sizes[l]) { drop[l] = 1; any = true; }
+            }
+            if (any) {
+              qh = 0; qt = 0;
+              for (let p = 0; p < N; p++) if (core[p]) queue[qt++] = p;
+              while (qh < qt) {
+                const p = queue[qh++], x = p % w, l = core[p];
+                if (x > 0 && reg[p - 1] && !core[p - 1]) { core[p - 1] = l; queue[qt++] = p - 1; }
+                if (x < w - 1 && reg[p + 1] && !core[p + 1]) { core[p + 1] = l; queue[qt++] = p + 1; }
+                if (p >= w && reg[p - w] && !core[p - w]) { core[p - w] = l; queue[qt++] = p - w; }
+                if (p < N - w && reg[p + w] && !core[p + w]) { core[p + w] = l; queue[qt++] = p + w; }
+              }
+              for (let p = 0; p < N; p++) if (core[p] && drop[core[p]]) reg[p] = 0;
+            }
+          }
+          if (style === 'vert') {
+            /* poches de dehors qui ne touchent le territoire que par le trait (bande entre le trait et une rivière,
+               noms des rues qui longent la limite) : grandes et sans la couleur du territoire, on les enlève */
+            const pk = new Int32Array(N), drop = [];
+            let np = 0;
+            for (let s = 0; s < N; s++) {
+              if (!reg[s] || line[s] || pk[s]) continue;
+              np++;
+              qh = 0; qt = 0;
+              pk[s] = np; queue[qt++] = s;
+              spread(pk, p => reg[p] === 1 && !line[p], np);
+              let nc = 0;
+              for (let i = 0; i < qt; i++) if (cue[queue[i]]) nc++;
+              if (qt >= 150 * unit * unit && nc < 0.1 * qt) drop.push(np);
+            }
+            if (drop.length) {
+              const ds = new Set(drop);
+              for (let p = 0; p < N; p++) if (pk[p] && ds.has(pk[p])) reg[p] = 0;
+            }
+          }
+          reg = fillHoles(reg);
+          if (K) {
+            /* pointe fine du territoire (deux traits qui se rejoignent) : la bande du trait épaissi l'a coupée ;
+               on y reprend la couleur du territoire jointe au reste (sans passer le trait) */
+            const dl3 = dist(line), dc = dist(cue), tip = new Uint8Array(N);
+            qh = 0; qt = 0;
+            for (let p = 0; p < N; p++) if (reg[p]) { tip[p] = 1; queue[qt++] = p; }
+            spread(tip, p => dc[p] <= 2 && !line[p] && !outside[p] && dl3[p] <= K, 1);
+            /* on revient jusqu'au trait épaissi, et sur le trait (le milieu du trait est atteint après l'étape 4) */
+            const dr = dist(reg);
+            for (let p = 0; p < N; p++) reg[p] = dr[p] <= K + 2 ? 1 : 0;
+            /* seules les vraies pointes comptent : un morceau qui s'avance loin au-delà de la bande */
+            let anyT = false;
+            for (let p = 0; p < N; p++) if (!tip[p] || reg[p]) tip[p] = 0;
+            const tl = new Int32Array(N);
+            let ntl = 0;
+            for (let s = 0; s < N; s++) {
+              if (!tip[s] || tl[s]) continue;
+              ntl++;
+              qh = 0; qt = 0;
+              tl[s] = ntl; queue[qt++] = s;
+              spread(tl, p => tip[p] === 1, ntl);
+              let far = 0;
+              for (let i = 0; i < qt; i++) if (dr[queue[i]] > far) far = dr[queue[i]];
+              if (far < K + 8 * unit) for (let i = 0; i < qt; i++) tip[queue[i]] = 0;
+              else anyT = true;
+            }
+            if (anyT) {
+              const dt = dist(tip);
+              for (let p = 0; p < N; p++) if (dt[p] <= 2) reg[p] = 1;
+            }
+          }
+          /* 4) boucher les petites encoches laissées par les noms de rues posés sur la limite (fermeture),
+                puis revenir d'un pixel vers l'intérieur : le contour passe au milieu du trait */
+          const r = 6 * unit;
+          const d1 = dist(reg);
+          const out1 = new Uint8Array(N);
+          for (let p = 0; p < N; p++) out1[p] = d1[p] > r ? 1 : 0;
+          const d2 = dist(out1);
+          let fin = new Uint8Array(N);
+          for (let p = 0; p < N; p++) fin[p] = d2[p] > r + 1 ? 1 : 0;
+          fin = fillHoles(fin);
+          if (K) {
+            /* encoche fine du dehors (rue étroite entre deux traits qui entre dans le territoire) : la fermeture l'a
+               bouchée ; si elle s'enfonce loin, on la rend au dehors, jusqu'au milieu du trait */
+            const dl4 = dist(line), nf = new Uint8Array(N), X = new Uint8Array(N);
+            let anyX = false;
+            for (let p = 0; p < N; p++) {
+              if (!fin[p]) nf[p] = 1;
+              else if (inonde[p] && !line[p] && dl4[p] <= K + 2) { X[p] = 1; anyX = true; }
+            }
+            if (anyX) {
+              const df = dist(nf), xl = new Int32Array(N), cut = new Uint8Array(N);
+              let nxl = 0, anyC = false;
+              for (let s = 0; s < N; s++) {
+                if (!X[s] || xl[s]) continue;
+                nxl++;
+                qh = 0; qt = 0;
+                xl[s] = nxl; queue[qt++] = s;
+                spread(xl, p => X[p] === 1, nxl);
+                let far = 0;
+                for (let i = 0; i < qt; i++) if (df[queue[i]] > far) far = df[queue[i]];
+                if (far >= K + 12 * unit) { anyC = true; for (let i = 0; i < qt; i++) cut[queue[i]] = 1; }
+              }
+              if (anyC) {
+                const dk = dist(cut);
+                for (let p = 0; p < N; p++) if (dk[p] <= 2) fin[p] = 0;
+              }
+            }
+          }
+          /* un seul morceau : le plus grand */
+          const comp = new Int32Array(N);
+          let bigLab = 0, bigN = 0, nc = 0;
+          for (let s = 0; s < N; s++) {
+            if (!fin[s] || comp[s]) continue;
+            nc++;
+            qh = 0; qt = 0;
+            comp[s] = nc; queue[qt++] = s;
+            spread(comp, p => fin[p] === 1, nc);
+            if (qt > bigN) { bigN = qt; bigLab = nc; }
+          }
+          if (bigN < 400 * unit * unit || bigN > 0.85 * N) return null;
+          for (let p = 0; p < N; p++) fin[p] = comp[p] === bigLab ? 1 : 0;
+          /* 5) suivi du bord (Moore) */
+          let sx = -1, sy = -1;
+          for (let y = 0; y < h && sx < 0; y++) for (let x = 0; x < w; x++) if (fin[y * w + x]) { sx = x; sy = y; break; }
+          const dirs = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]];
+          let x = sx, y = sy, d = 4;
+          const path = [[x, y]];
+          for (let step = 0; step < N * 2; step++) {
+            let found = false;
+            for (let kk = 0; kk < 8; kk++) {
+              const nd = (d + 1 + kk) % 8;
+              const nx = x + dirs[nd][0], ny = y + dirs[nd][1];
+              if (nx < 0 || ny < 0 || nx >= w || ny >= h || !fin[ny * w + nx]) continue;
+              x = nx; y = ny;
+              path.push([x, y]);
+              d = (nd + 4) % 8;
+              found = true;
+              break;
+            }
+            if (!found) break;
+            if (x === sx && y === sy && path.length > 20) break;
+          }
+          if (path.length < 20) return null;
+          /* un bord tout déchiqueté n'est pas un territoire (mauvaise couleur prise pour le dehors) */
+          if (path.length * path.length / bigN > 200) return null;
+          /* petit lissage (moyenne sur 5 pixels du bord) pour effacer l'escalier des pixels et le bruit des JPEG */
+          if (path.length > 2 && path[0][0] === path[path.length - 1][0] && path[0][1] === path[path.length - 1][1]) path.pop();
+          /* une écriture posée sur la limite cache le trait : le bord fait alors une bosse autour d'elle.
+             Là où le bord ne longe aucun trait, on le remplace par la corde entre les deux bouts du trait,
+             si elle est courte et ne coupe pas le territoire. */
+          const bord = (() => {
+            const n = path.length, dl = dist(line), sup = new Uint8Array(n);
+            let ns = 0;
+            for (let i = 0; i < n; i++) if (dl[path[i][1] * w + path[i][0]] <= Math.max(2, 3 * unit)) { sup[i] = 1; ns++; }
+            if (ns < 0.2 * n || ns === n) return path;
+            let s0 = 0;
+            while (!sup[s0]) s0++;
+            const P = [], S = [];
+            for (let i = 0; i < n; i++) { P.push(path[(s0 + i) % n]); S.push(sup[(s0 + i) % n]); }
+            const res = [];
+            for (let i = 0; i < n;) {
+              if (S[i]) { res.push(P[i]); i++; continue; }
+              let j = i;
+              while (j < n && !S[j]) j++;
+              const a = P[i - 1], b = P[j % n], dx = b[0] - a[0], dy = b[1] - a[1], ch = Math.hypot(dx, dy);
+              let ok = ch <= 160 * unit && j - i >= 4, seg = null;
+              if (ok) {
+                const mm = Math.max(2, Math.ceil(ch));
+                let nc = 0, dev = 0;
+                seg = [];
+                for (let k = 1; k < mm; k++) {
+                  const sx2 = Math.round(a[0] + dx * k / mm), sy2 = Math.round(a[1] + dy * k / mm);
+                  seg.push([sx2, sy2]);
+                  if (cue[sy2 * w + sx2]) nc++;
+                }
+                for (let k = i; k < j; k++) {
+                  const d = Math.abs(dx * (P[k][1] - a[1]) - dy * (P[k][0] - a[0])) / Math.max(ch, 1e-6);
+                  if (d > dev) dev = d;
+                }
+                ok = nc <= 0.2 * seg.length && dev >= 2;
+              }
+              if (ok) for (const q of seg) res.push(q);
+              else for (let k = i; k < j; k++) res.push(P[k]);
+              i = j;
+            }
+            return res;
+          })();
+          const L = bord.length, sm = [];
+          for (let i = 0; i < L; i++) {
+            let ax = 0, ay = 0;
+            for (let j = -2; j <= 2; j++) { const q = bord[(i + j + L) % L]; ax += q[0]; ay += q[1]; }
+            sm.push([ax / 5, ay / 5]);
+          }
+          sm.push(sm[0]);
+          const simp = douglas(sm, Math.max(1, 1.5 * unit));
+          if (simp.length > 3) simp.pop();   // le dernier point est le premier
+          if (simp.length < 4) return null;
+          return { pts: simp.map(([px, py]) => [(px + 0.5) / w, (py + 0.5) / h]), w: img.width, h: img.height, inner: null, outer: null, style };
+        };
+        let nGreen = 0, nPurple = 0, nBlue = 0, nRose = 0;
+        const bl = new Uint8Array(N);
+        for (let i = 0; i < N * 4; i += 4) {
+          const r = data[i], g = data[i + 1], b = data[i + 2], L = (r + g + b) / 3;
+          if (g - r >= 35 && g - b >= 15 && r < 140 && g > 110 && g < 200) nGreen++;
+          else if (b - g >= 25 && r - g >= 10 && g < 190 && L < 200) nPurple++;
+          else if (b - g >= 25 && r - g <= -12 && L < 205 && b - g + 6 >= 1.2 * (6 - r + g)) bl[i >> 2] = 1;
+          else if (r - g >= 35 && b - g >= -6 && L < 196) nRose++;
+        }
+        {
+          /* un trait est une bande fine : un pixel bleu compte si sa suite de pixels bleus, en ligne ou en colonne,
+             fait au plus 7 pixels (la Seine, large, ne compte pas) */
+          const fin = new Uint8Array(N), tk = Math.max(7, Math.round(7 * unit));
+          for (let y = 0; y < h; y++) {
+            for (let x = 0; x < w;) {
+              if (!bl[y * w + x]) { x++; continue; }
+              let e = x;
+              while (e < w && bl[y * w + e]) e++;
+              if (e - x <= tk) for (let q = x; q < e; q++) fin[y * w + q] = 1;
+              x = e;
+            }
+          }
+          for (let x = 0; x < w; x++) {
+            for (let y = 0; y < h;) {
+              if (!bl[y * w + x]) { y++; continue; }
+              let e = y;
+              while (e < h && bl[e * w + x]) e++;
+              if (e - y <= tk) for (let q = y; q < e; q++) fin[q * w + x] = 1;
+              y = e;
+            }
+          }
+          for (let p = 0; p < N; p++) if (fin[p]) nBlue++;
+        }
+        const enough = 1200 * unit * unit;
+        const style0 = nGreen >= enough && nGreen > 5 * nPurple ? 'vert'
+          : nPurple >= enough && nPurple > 5 * nGreen ? 'violet'
+          : cu <= -8 && cv <= -8 ? 'vert' : cu >= 8 && cv >= 2 ? 'violet'
+          : nBlue >= enough && nBlue > 2 * nRose ? 'bleu' : nRose >= enough && nRose > 2 * nBlue ? 'rose' : 'autre';
+        let res = run(style0);
+        if (!res && style0 !== 'autre') res = run('autre');
+        resolve(res);
+      } catch (e) {
+        reject(e);
+      }
+    };
+    img.onerror = () => reject(new Error('image'));
+    img.src = src;
+  });
+}
+async function detectPlanPolygon(src) {
+  /* détection par les couleurs du plan (vert, violet ou autre teinte) ; sinon l'ancienne détection prend le relais */
+  let s = null;
+  try { s = await detectPlanPink(src); } catch (e) { s = null; }
+  if (s && s.pts.length >= 8) return s;
+  return detectPlanPolygonOld(src);
+}
+/* v29 — Blocs sur le plan. Ce sont les blocs de la carte : le contour du territoire, lu sur l'image du plan,
+   est posé sur le contour de la carte (une transformation affine, calculée une fois par plan et gardée).
+   Un trait tracé sur le plan devient le même trait sur la carte, et les blocs de la carte se dessinent sur le plan. */
+function planFitRing(shape, ring) {
+  if (!shape || !Array.isArray(shape.pts) || shape.pts.length < 6 || !Array.isArray(ring) || ring.length < 3) return null;
+  const W = shape.w || 1, H = shape.h || 1;
+  let la = 0, ln = 0;
+  ring.forEach(p => { la += +p[0]; ln += +p[1]; });
+  const o = [la / ring.length, ln / ring.length];
+  const cos = Math.cos(o[0] * Math.PI / 180);
+  const M = ring.map(p => [(+p[1] - o[1]) * 111320 * cos, (+p[0] - o[0]) * 110540]);
+  const P = shape.pts.map(p => [+p[0] * W, -(+p[1]) * H]);
+  function area(R) {
+    let a = 0;
+    for (let i = 0; i < R.length; i++) { const p = R[i], q = R[(i + 1) % R.length]; a += p[0] * q[1] - q[0] * p[1]; }
+    return a / 2;
+  }
+  function mid(R) {
+    let x = 0, y = 0;
+    R.forEach(p => { x += p[0]; y += p[1]; });
+    return [x / R.length, y / R.length];
+  }
+  /* points régulièrement espacés le long d'un contour fermé */
+  function along(R, n) {
+    let per = 0;
+    const L = R.map((p, i) => { const q = R[(i + 1) % R.length]; const d = Math.hypot(q[0] - p[0], q[1] - p[1]); per += d; return d; });
+    const out = [], step = per / n;
+    let i = 0, acc = 0;
+    for (let k = 0; k < n; k++) {
+      const want = k * step;
+      while (i < R.length - 1 && acc + L[i] < want) { acc += L[i]; i++; }
+      const p = R[i], q = R[(i + 1) % R.length], t = L[i] ? Math.min(1, Math.max(0, (want - acc) / L[i])) : 0;
+      out.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]);
+    }
+    return out;
+  }
+  /* point le plus proche sur un contour fermé : la distance, l'arête et la position sur l'arête */
+  function nearest(p, R) {
+    let best = null;
+    for (let i = 0; i < R.length; i++) {
+      const a = R[i], b = R[(i + 1) % R.length];
+      const dx = b[0] - a[0], dy = b[1] - a[1], l2 = dx * dx + dy * dy;
+      let t = l2 ? ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l2 : 0;
+      t = t < 0 ? 0 : t > 1 ? 1 : t;
+      const x = a[0] + dx * t, y = a[1] + dy * t, d = Math.hypot(p[0] - x, p[1] - y);
+      if (!best || d < best.d) best = { x, y, d, i, t };
+    }
+    return best;
+  }
+  const ap = (A, p) => [A[0] * p[0] + A[1] * p[1] + A[2], A[3] * p[0] + A[4] * p[1] + A[5]];
+  /* moindres carrés : la transformation qui envoie chaque point du plan sur son point de la carte */
+  function solve(src, dst) {
+    let sxx = 0, sxy = 0, syy = 0, sx = 0, sy = 0;
+    const n = src.length, bx = [0, 0, 0], by = [0, 0, 0];
+    for (let k = 0; k < n; k++) {
+      const u = src[k][0], v = src[k][1], X = dst[k][0], Y = dst[k][1];
+      sxx += u * u; sxy += u * v; syy += v * v; sx += u; sy += v;
+      bx[0] += u * X; bx[1] += v * X; bx[2] += X;
+      by[0] += u * Y; by[1] += v * Y; by[2] += Y;
+    }
+    const m = [[sxx, sxy, sx], [sxy, syy, sy], [sx, sy, n]];
+    const det = m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1]) - m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0]) + m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0]);
+    if (!isFinite(det) || Math.abs(det) < 1e-9) return null;
+    const inv = [
+      [(m[1][1] * m[2][2] - m[1][2] * m[2][1]) / det, (m[0][2] * m[2][1] - m[0][1] * m[2][2]) / det, (m[0][1] * m[1][2] - m[0][2] * m[1][1]) / det],
+      [(m[1][2] * m[2][0] - m[1][0] * m[2][2]) / det, (m[0][0] * m[2][2] - m[0][2] * m[2][0]) / det, (m[0][2] * m[1][0] - m[0][0] * m[1][2]) / det],
+      [(m[1][0] * m[2][1] - m[1][1] * m[2][0]) / det, (m[0][1] * m[2][0] - m[0][0] * m[2][1]) / det, (m[0][0] * m[1][1] - m[0][1] * m[1][0]) / det]
+    ];
+    const mul = b => inv.map(r => r[0] * b[0] + r[1] * b[1] + r[2] * b[2]);
+    const a = mul(bx), c = mul(by);
+    return [a[0], a[1], a[2], c[0], c[1], c[2]];
+  }
+  const aM = Math.abs(area(M)), aP = Math.abs(area(P));
+  if (aM < 100 || aP < 100) return null;
+  const size = Math.sqrt(aM);
+  const N = 160;
+  const SP = along(P, N), SM = along(M, N);
+  const cP = mid(SP), cM = mid(SM);
+  let best = null;
+  /* le plan peut être dans les quatre sens ; jamais retourné comme dans un miroir */
+  for (let q = 0; q < 4; q++) {
+    const th = q * Math.PI / 2, s = Math.sqrt(aM / aP), c = Math.cos(th) * s, si = Math.sin(th) * s;
+    let A = [c, -si, 0, si, c, 0];
+    const z = ap(A, cP);
+    A[2] = cM[0] - z[0]; A[5] = cM[1] - z[1];
+    let err = Infinity;
+    for (let it = 0; it < 40; it++) {
+      const src = [], dst = [];
+      const PA = P.map(p => ap(A, p));
+      let e = 0;
+      SP.forEach(p => { const h = nearest(ap(A, p), M); src.push(p); dst.push([h.x, h.y]); e += h.d; });
+      SM.forEach(m => {
+        const h = nearest(m, PA);
+        const a = P[h.i], b = P[(h.i + 1) % P.length];
+        src.push([a[0] + (b[0] - a[0]) * h.t, a[1] + (b[1] - a[1]) * h.t]); dst.push(m); e += h.d;
+      });
+      e /= src.length;
+      const A2 = solve(src, dst);
+      if (!A2 || !(A2[0] * A2[4] - A2[1] * A2[3] > 0)) break;
+      A = A2;
+      if (Math.abs(err - e) < 0.01) break;
+      err = e;
+    }
+    const PA = P.map(p => ap(A, p));
+    let e = 0;
+    SP.forEach(p => { e += nearest(ap(A, p), M).d; });
+    SM.forEach(m => { e += nearest(m, PA).d; });
+    e /= SP.length + SM.length;
+    const det = A[0] * A[4] - A[1] * A[3];
+    /* plan pas trop déformé : les deux axes à peu près à la même échelle, presque à angle droit */
+    const sx = Math.hypot(A[0], A[3]), sy = Math.hypot(A[1], A[4]);
+    const skew = Math.abs(A[0] * A[1] + A[3] * A[4]) / (sx * sy);
+    if (det > 0 && sx / sy < 1.8 && sy / sx < 1.8 && skew < 0.35 && (!best || e < best.e)) best = { A, e, q };
+  }
+  /* le contour du plan doit vraiment suivre celui de la carte */
+  if (!best || best.e > 10 || best.e / size > 0.02) return null;
+  const A = best.A;
+  return { A: A.map(x => +x.toFixed(9)), o, k: cos, W, H, err: +best.e.toFixed(2), rel: +(best.e / size).toFixed(4), mpp: Math.sqrt(Math.abs(A[0] * A[4] - A[1] * A[3])), q: best.q };
+}
+/* point du plan (0..1) -> [lat, lng] */
+function planLL(F, nx, ny) {
+  const A = F.A, u = nx * F.W, v = -ny * F.H;
+  const x = A[0] * u + A[1] * v + A[2], y = A[3] * u + A[4] * v + A[5];
+  return [F.o[0] + y / 110540, F.o[1] + x / (111320 * F.k)];
+}
+/* [lat, lng] -> point du plan (0..1) */
+function planXY(F, ll) {
+  const A = F.A, det = A[0] * A[4] - A[1] * A[3];
+  const x = (+ll[1] - F.o[1]) * 111320 * F.k - A[2], y = (+ll[0] - F.o[0]) * 110540 - A[5];
+  const u = (A[4] * x - A[1] * y) / det, v = (-A[3] * x + A[0] * y) / det;
+  return [u / F.W, -v / F.H];
+}
+/* empreinte du plan et du contour : le calage gardé ne sert que pour ce plan-là et ce contour-là */
+function planSig(src, ring) {
+  let h = 2166136261 >>> 0;
+  const s = String(src || '');
+  const step = Math.max(1, Math.floor(s.length / 6000));
+  for (let i = 0; i < s.length; i += step) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+  const r = JSON.stringify(ring || []);
+  for (let i = 0; i < r.length; i++) { h ^= r.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+  return s.length + ':' + h.toString(36);
+}
+/* Le plan vu comme une carte : mêmes appels que Leaflet (couches, polygones, traits, points, conversion du doigt
+   en latitude, longitude), dessinés en SVG par-dessus l'image du plan. L'outil des blocs s'en sert tel quel. */
+function makePlanView(box, stage, F) {
+  const NS = 'http://www.w3.org/2000/svg';
+  let svg = stage.querySelector('svg.planblocs');
+  if (!svg) {
+    svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('class', 'planblocs');
+    stage.appendChild(svg);
+  }
+  svg.setAttribute('viewBox', '0 0 ' + F.W + ' ' + F.H);
+  svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+  const live = new Set();
+  let hits = [];
+  function fitK() { return Math.min((box.clientWidth || 1) / F.W, (box.clientHeight || 1) / F.H); }
+  function zoomNow() { const w = stage.getBoundingClientRect().width; return w > 0 ? w / (box.clientWidth || 1) : 1; }
+  /* pixels du plan par pixel d'écran : les traits gardent la même épaisseur à l'écran, quel que soit le zoom */
+  function unit() { return 1 / (fitK() * zoomNow()); }
+  function size(el, u) {
+    if (el._w != null) el.setAttribute('stroke-width', (el._w * u).toFixed(3));
+    if (el._r != null) el.setAttribute('r', (el._r * u).toFixed(3));
+  }
+  function restyle() { const u = unit(); live.forEach(el => size(el, u)); }
+  const watch = new MutationObserver(restyle);
+  watch.observe(stage, { attributes: true, attributeFilter: ['style'] });
+  let sizer = null;
+  try { sizer = new ResizeObserver(restyle); sizer.observe(box); } catch (e) { sizer = null; }
+  function xy(ll) { const p = planXY(F, Array.isArray(ll) ? ll : [ll.lat, ll.lng]); return [p[0] * F.W, p[1] * F.H]; }
+  function ringPath(r, close) {
+    let d = '';
+    r.forEach((ll, i) => { const p = xy(ll); d += (i ? 'L' : 'M') + p[0].toFixed(2) + ' ' + p[1].toFixed(2); });
+    return d + (close ? 'Z' : '');
+  }
+  function holds(ll, rings) {
+    let n = false;
+    rings.forEach(ring => {
+      const y = ll[0], x = ll[1];
+      for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+        const yi = +ring[i][0], xi = +ring[i][1], yj = +ring[j][0], xj = +ring[j][1];
+        if (((yi > y) !== (yj > y)) && (x < (xj - xi) * (y - yi) / ((yj - yi) || 1e-12) + xi)) n = !n;
+      }
+    });
+    return n;
+  }
+  function layer(kind, data, opts) {
+    const sh = {
+      _h: [], el: null,
+      rings: kind === 'dot' ? null : (!data || !data.length ? [] : Array.isArray(data[0][0]) ? data : [data]),
+      on(type, fn) { if (type === 'click') sh._h.push(fn); return sh; },
+      addTo(g) {
+        const el = document.createElementNS(NS, kind === 'dot' ? 'circle' : 'path');
+        if (kind === 'dot') {
+          const p = xy(data);
+          el.setAttribute('cx', p[0].toFixed(2));
+          el.setAttribute('cy', p[1].toFixed(2));
+          el._r = opts.radius != null ? opts.radius : 10;
+        } else el.setAttribute('d', sh.rings.map(r => ringPath(r, kind === 'poly')).join(''));
+        const filled = kind !== 'line' && opts.fill !== false;
+        el.setAttribute('fill', filled ? (opts.fillColor || opts.color || '#3388ff') : 'none');
+        if (filled) {
+          el.setAttribute('fill-opacity', opts.fillOpacity != null ? opts.fillOpacity : 0.2);
+          el.setAttribute('fill-rule', 'evenodd');
+        }
+        if (opts.stroke === false) el.setAttribute('stroke', 'none');
+        else {
+          el.setAttribute('stroke', opts.color || '#3388ff');
+          el.setAttribute('stroke-linejoin', 'round');
+          el.setAttribute('stroke-linecap', 'round');
+          if (opts.opacity != null) el.setAttribute('stroke-opacity', opts.opacity);
+          el._w = opts.weight != null ? opts.weight : 3;
+        }
+        size(el, unit());
+        g.el.appendChild(el);
+        g.items.push(sh);
+        live.add(el);
+        sh.el = el;
+        if (kind === 'poly' && opts.interactive !== false) hits.push(sh);
+        return sh;
+      }
+    };
+    return sh;
+  }
+  const PL = {
+    point: (x, y) => ({ x, y }),
+    DomEvent: { stop: ev => { try { ev.stopPropagation(); ev.preventDefault(); } catch (e) {} } },
+    layerGroup: () => {
+      const g = { el: null, items: [], addTo() { g.el = document.createElementNS(NS, 'g'); svg.appendChild(g.el); return g; } };
+      return g;
+    },
+    polygon: (data, opts) => layer('poly', data, opts || {}),
+    polyline: (data, opts) => layer('line', data, opts || {}),
+    circleMarker: (ll, opts) => layer('dot', ll, opts || {})
+  };
+  const fmap = {
+    getContainer: () => box,
+    /* un doigt trace : le plan ne glisse plus sous le doigt ; pas de zoom au double toucher */
+    dragging: { disable: () => { box.blocDrag = true; }, enable: () => { box.blocDrag = false; } },
+    doubleClickZoom: { disable: () => { box.blocTap = true; }, enable: () => { box.blocTap = false; } },
+    removeLayer: g => {
+      if (!g) return;
+      (g.items || []).forEach(sh => { if (sh.el) live.delete(sh.el); });
+      if (g.items && g.items.length) hits = hits.filter(sh => !g.items.includes(sh));
+      if (g.el) g.el.remove();
+    },
+    getCenter: () => ({ lat: F.o[0], lng: F.o[1] }),
+    getZoom: () => Math.log2(156543.03392 * F.k / Math.max(1e-6, F.mpp * unit())),
+    containerPointToLatLng: pt => {
+      const br = box.getBoundingClientRect(), sr = stage.getBoundingClientRect();
+      const z = zoomNow(), k = fitK(), bw = box.clientWidth, bh = box.clientHeight;
+      const sx = (pt.x + br.left - sr.left) / z, sy = (pt.y + br.top - sr.top) / z;
+      const X = (sx - (bw - F.W * k) / 2) / k, Y = (sy - (bh - F.H * k) / 2) / k;
+      const ll = planLL(F, X / F.W, Y / F.H);
+      return { lat: ll[0], lng: ll[1] };
+    }
+  };
+  return {
+    map: fmap,
+    L: PL,
+    /* toucher un bloc vert du plan (comme toucher le bloc sur la carte) */
+    tap(clientX, clientY) {
+      const r = box.getBoundingClientRect();
+      const q = fmap.containerPointToLatLng({ x: clientX - r.left, y: clientY - r.top });
+      const ll = [q.lat, q.lng];
+      for (let i = hits.length - 1; i >= 0; i--) {
+        const sh = hits[i];
+        if (sh._h.length && holds(ll, sh.rings)) {
+          const ev = { stopPropagation() {}, preventDefault() {} };
+          sh._h.forEach(fn => fn(ev));
+          return true;
+        }
+      }
+      return false;
+    },
+    dispose() {
+      watch.disconnect();
+      if (sizer) sizer.disconnect();
+      box.blocDrag = false;
+      box.blocTap = false;
+      try { svg.remove(); } catch (e) {}
+    }
+  };
+}
+/* v29 — l'outil des blocs sur le plan de Mes territoires (mêmes blocs que la carte) */
+let planTool = null, planPV = null, planSrc = null, planBusy = null, planWhy = '', planBound = false;
+const PLAN_FIT_KEY = 'procl-plans-cales';
+function planOn() { const b = document.getElementById('planBox'); return !!b && b.classList.contains('on'); }
+function planSay(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('on');
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => el.classList.remove('on'), Math.min(9000, 2600 + String(msg || '').length * 45));
+}
+function planFits() {
+  try { return JSON.parse(localStorage.getItem(PLAN_FIT_KEY) || '{}') || {}; } catch (e) { return {}; }
+}
+function planFitKnown(t, src, ring) {
+  const hit = planFits()[rowKey(t)];
+  return !!hit && hit.s === planSig(src, ring);
+}
+/* calage du plan sur la carte : calculé une fois (lecture du contour sur l'image), puis gardé */
+async function planFitFor(t, src, ring) {
+  const key = rowKey(t), sig = planSig(src, ring);
+  const hit = planFits()[key];
+  if (hit && hit.s === sig) return hit.F || null;
+  let shape = null, F = null;
+  try { shape = await detectPlanPolygon(src); } catch (e) { shape = null; }
+  try { F = shape ? planFitRing(shape, ring) : null; } catch (e) { F = null; }
+  const all = planFits();
+  all[key] = { s: sig, F };
+  try { localStorage.setItem(PLAN_FIT_KEY, JSON.stringify(all)); } catch (e) {}
+  return F;
+}
+function planDrop() {
+  if (planTool) { try { planTool.dispose(); } catch (e) {} }
+  if (planPV) { try { planPV.dispose(); } catch (e) {} }
+  planTool = null;
+  planPV = null;
+  planSrc = null;
+  planBusy = null;
+}
+/* le plan de ce territoire est à l'écran : ses blocs s'y dessinent (s'il y en a) */
+function planBlocsOpen(t, src) {
+  planDrop();
+  planSrc = src;
+  if (Array.isArray(t.blocks) && t.blocks.length) planReady(t, false);
+}
+async function planReady(t, loud) {
+  if (planTool && planTool.terr === t) return planTool;
+  planWhy = '';
+  const src = planSrc;
+  if (!src || opened !== t) { planWhy = 'Pas de plan pour ce territoire : les blocs se tracent sur la carte.'; return null; }
+  const ring = territoryRing();
+  if (ring.length < 3) { planWhy = 'Ce territoire n’a pas encore de contour : les blocs se tracent sur la carte.'; return null; }
+  if (!planBusy || planBusy.t !== t || planBusy.src !== src) {
+    if (loud && !planFitKnown(t, src, ring)) planSay('Lecture du plan…');
+    planBusy = { t, src, p: planFitFor(t, src, ring) };
+  }
+  let F = null;
+  try { F = await planBusy.p; } catch (e) { F = null; }
+  if (opened !== t || planSrc !== src) return null;
+  if (planTool && planTool.terr === t) return planTool;
+  if (!F) { planWhy = 'Le plan n’a pas pu être relié à la carte : les blocs se tracent sur la carte.'; return null; }
+  const box = document.getElementById('planBox'), stage = document.getElementById('planStage');
+  if (!box || !stage) return null;
+  planPV = makePlanView(box, stage, F);
+  planTool = makeBlocTool(t, planPV);
+  bindPlanBlocs();
+  if (planOn()) planTool.redraw();
+  return planTool;
+}
+/* changement d'onglet : l'outil caché lâche son tracé, celui qu'on montre relit les blocs */
+function blocsView(which) {
+  if (which === 'plan') {
+    if (blocTool) blocTool.cancel();
+    if (planTool && planTool.terr === opened) planTool.reload();
+    else {
+      const b = document.getElementById('blocBtn');
+      if (b) b.classList.remove('on');
+      if (opened && planSrc && Array.isArray(opened.blocks) && opened.blocks.length) planReady(opened, false);
+    }
+  } else {
+    if (planTool) planTool.cancel();
+    if (blocTool && blocTool.terr === opened) blocTool.reload();
+  }
+}
+/* doigts sur le plan : en mode Blocs, un doigt trace et deux doigts zooment ; toucher un bloc vert, comme sur la carte */
+function bindPlanBlocs() {
+  if (planBound) return;
+  planBound = true;
+  const el = document.getElementById('planBox');
+  const fingers = new Set();
+  let tap = null, tapTimer = null;
+  el.addEventListener('pointerdown', e => {
+    if (e.target.closest('button')) return;
+    if (e.isPrimary) fingers.clear();
+    fingers.add(e.pointerId);
+    const again = !!tapTimer;
+    if (tapTimer) { clearTimeout(tapTimer); tapTimer = null; }
+    tap = fingers.size === 1 && !again ? { id: e.pointerId, x: e.clientX, y: e.clientY, at: Date.now() } : null;
+    const T = planTool;
+    if (!T || !planPV || !T.on() || T.terr !== opened) return;
+    if (fingers.size > 1) { T.cancel(); return; }
+    const r = el.getBoundingClientRect();
+    const q = planPV.map.containerPointToLatLng({ x: e.clientX - r.left, y: e.clientY - r.top });
+    T.begin(e, [+q.lat.toFixed(6), +q.lng.toFixed(6)]);
+  });
+  el.addEventListener('pointermove', e => {
+    if (tap && tap.id === e.pointerId && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) > 10) tap = null;
+    const T = planTool;
+    if (T && T.owns(e.pointerId)) T.move(e);
+  });
+  const up = e => {
+    fingers.delete(e.pointerId);
+    const T = planTool;
+    if (T && T.owns(e.pointerId)) T.end(false);
+    if (!fingers.size && T) T.release();
+    const t = tap;
+    tap = null;
+    if (e.type !== 'pointerup' || !t || t.id !== e.pointerId || fingers.size || !T || !planPV || Date.now() - t.at > 700) return;
+    const pv = planPV, x = e.clientX, y = e.clientY;
+    if (T.on()) { pv.tap(x, y); return; }
+    /* hors mode Blocs : on attend un peu, un deuxième toucher rapide n'est pas un toucher de bloc */
+    tapTimer = setTimeout(() => { tapTimer = null; if (planTool === T && planPV === pv) pv.tap(x, y); }, 300);
+  };
+  el.addEventListener('pointerup', up);
+  el.addEventListener('pointercancel', up);
 }
 /* doigts sur la carte, en mode Blocs : un doigt trace, deux doigts zooment */
 function bindBlocs() {
@@ -1868,53 +3027,52 @@ function bindBlocs() {
 }
 const OSM = '© OpenStreetMap';
 const IGN = 'https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&STYLE=normal&TILEMATRIXSET=PM&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}';
+/* v32 — Clair et Sombre venaient de CARTO, qui demande maintenant une clé (« API KEY REQUIRED ») :
+   ils sont faits à partir du Plan IGN, éclairci ou assombri. Les noms de rues de l'Hybride viennent d'Esri.
+   Chaque fond a un serveur de secours : s'il ne répond pas (4 erreurs, ou rien au bout de 12 secondes),
+   le même fond passe tout seul sur le serveur suivant (Rues -> Plan IGN), sans changer de nom. */
+const PLAN_IGN = { url: IGN + '&LAYER=GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2&FORMAT=image/png', max:19, attr:'© IGN' };
+const PHOTO_IGN = { url: IGN + '&LAYER=ORTHOIMAGERY.ORTHOPHOTOS&FORMAT=image/jpeg', max:19, attr:'© IGN' };
+const OSM_STD = { url:'https://tile.openstreetmap.org/{z}/{x}/{y}.png', max:19, attr: OSM };
+const ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services/';
+const ESRI_SAT = { url: ESRI + 'World_Imagery/MapServer/tile/{z}/{y}/{x}', max:19, attr:'© Esri' };
 const MAP_BASES = [
-  { id:'clair', label:'Clair', url:'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', sub:'abcd', max:20, attr: OSM + ' © CARTO' },
-  { id:'rues', label:'Rues', url:'https://{s}.tile.openstreetmap.fr/osmfr/{z}/{x}/{y}.png', sub:'abc', max:20, attr: OSM + ' France' },
-  { id:'standard', label:'Standard', url:'https://tile.openstreetmap.org/{z}/{x}/{y}.png', max:19, attr: OSM },
-  { id:'sombre', label:'Sombre', url:'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', sub:'abcd', max:20, attr: OSM + ' © CARTO' },
-  { id:'satellite', label:'Satellite', url:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', max:19, attr:'© Esri' },
-  { id:'hybride', label:'Hybride', url:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', labels:'https://{s}.basemaps.cartocdn.com/rastertiles/voyager_only_labels/{z}/{x}/{y}{r}.png', max:19, attr:'© Esri © CARTO' },
-  { id:'planign', label:'Plan IGN', url: IGN + '&LAYER=GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2&FORMAT=image/png', max:19, attr:'© IGN' },
-  { id:'photoign', label:'Photo IGN', url: IGN + '&LAYER=ORTHOIMAGERY.ORTHOPHOTOS&FORMAT=image/jpeg', max:19, attr:'© IGN' }
+  { id:'clair', label:'Clair', cls:'fond-clair', src:[PLAN_IGN, OSM_STD] },
+  { id:'rues', label:'Rues', src:[{ url:'https://{s}.tile.openstreetmap.fr/osmfr/{z}/{x}/{y}.png', sub:'abc', max:20, attr: OSM + ' France' }, PLAN_IGN] },
+  { id:'standard', label:'Standard', src:[OSM_STD, PLAN_IGN] },
+  { id:'sombre', label:'Sombre', cls:'fond-sombre', src:[PLAN_IGN, OSM_STD] },
+  { id:'satellite', label:'Satellite', src:[ESRI_SAT, PHOTO_IGN] },
+  { id:'hybride', label:'Hybride', src:[ESRI_SAT, PHOTO_IGN], labels:[ESRI + 'Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}', ESRI + 'Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}'] },
+  { id:'planign', label:'Plan IGN', src:[PLAN_IGN, OSM_STD] },
+  { id:'photoign', label:'Photo IGN', src:[PHOTO_IGN, ESRI_SAT] }
 ];
 let baseLayers = [], baseId = 'rues';
-/* fonds de secours : jamais ceux de CARTO (Clair, Sombre, Hybride), qui demandent maintenant une clé payante
-   et affichent « API KEY REQUIRED » au lieu des rues */
-const BASE_NEXT = { rues: 'planign', planign: 'standard', standard: 'rues', satellite: 'photoign', photoign: 'satellite' };
-let baseDead = new Set();
-function applyBase(id, auto) {
+function applyBase(id, k) {
   if (!map) return;
   const style = MAP_BASES.find(m => m.id === id) || MAP_BASES[1];
+  k = k || 0;
+  const src = style.src[Math.min(k, style.src.length - 1)];
   baseId = style.id;
-  if (!auto) { baseDead = new Set(); try { localStorage.setItem('procl-map', style.id); } catch (e) {} }
+  try { localStorage.setItem('procl-map', style.id); } catch (e) {}
   baseLayers.forEach(l => map.removeLayer(l));
   baseLayers = [];
-  const opt = { maxZoom: 22, maxNativeZoom: style.max, keepBuffer: 4, attribution: style.attr || OSM };
-  if (style.sub) opt.subdomains = style.sub;
-  baseLayers.push(L.tileLayer(style.url, opt).addTo(map));
-  if (style.labels) baseLayers.push(L.tileLayer(style.labels, { maxZoom: 22, maxNativeZoom: 20, subdomains: 'abcd', keepBuffer: 4 }).addTo(map));
+  const opt = { maxZoom: 22, maxNativeZoom: src.max, keepBuffer: 4, attribution: src.attr || OSM };
+  if (src.sub) opt.subdomains = src.sub;
+  if (style.cls) opt.className = style.cls;
+  baseLayers.push(L.tileLayer(src.url, opt).addTo(map));
+  (style.labels || []).forEach(u => baseLayers.push(L.tileLayer(u, { maxZoom: 22, maxNativeZoom: 19, keepBuffer: 4 }).addTo(map)));
+  map.getContainer().classList.toggle('fond-nuit', style.id === 'sombre');
   const fondBtn = document.getElementById('fondBtn');
   if (fondBtn) fondBtn.textContent = style.label + ' ▾';
-  /* aucune image du fond n'arrive (4 erreurs, ou rien au bout de 12 secondes) : on passe au fond suivant ;
-     le fond qui marche est gardé pour la prochaine fois */
   let fails = 0, loaded = 0, timer = null;
   const layer0 = baseLayers[0];
   const giveUp = () => {
     clearTimeout(timer);
     if (loaded || baseId !== style.id || layer0 !== baseLayers[0] || navigator.onLine === false) return;
-    baseDead.add(style.id);
-    let next = BASE_NEXT[style.id], guard = 0;
-    while (next && baseDead.has(next) && guard++ < 10) next = BASE_NEXT[next];
-    if (!next || baseDead.has(next)) return;
-    const to = MAP_BASES.find(m => m.id === next);
-    toast('Fond « ' + style.label + ' » indisponible : fond « ' + to.label + ' ».');
-    applyBase(next, true);
+    if (k + 1 < style.src.length) applyBase(style.id, k + 1);
   };
   layer0.on('tileloadstart', () => { if (!loaded && !timer) timer = setTimeout(giveUp, 12000); });
-  layer0.on('tileload', () => {
-    if (!loaded++) { clearTimeout(timer); if (auto) { try { localStorage.setItem('procl-map', style.id); } catch (e) {} } }
-  });
+  layer0.on('tileload', () => { if (!loaded++) clearTimeout(timer); });
   layer0.on('tileerror', () => {
     fails += 1;
     if (fails === 4) giveUp();
@@ -2012,14 +3170,35 @@ document.getElementById('fondBtn').onclick = () => openFond();
 document.getElementById('sheet').onclick = (e) => { if (e.target.id === 'sheet') e.currentTarget.classList.remove('on'); };
 document.getElementById('zMapIn').onclick = () => { if (map) map.zoomIn(); };
 document.getElementById('zMapOut').onclick = () => { if (map) map.zoomOut(); };
-document.getElementById('blocBtn').onclick = () => {
+document.getElementById('blocBtn').onclick = async () => {
   if (!opened) return;
+  /* v29 : sur l'onglet Plan, les blocs se tracent sur le plan */
+  let why = '';
+  if (planOn()) {
+    const t = opened;
+    const T = await planReady(t, true);
+    if (opened !== t || !planOn()) return;
+    if (T) {
+      if (T.on()) T.menu();
+      else T.setMode('blocks');
+      return;
+    }
+    why = planWhy;
+  }
   showView('map');
   if (!blocTool || blocTool.terr !== opened) openMap(opened);
   if (blocTool.on()) blocTool.menu();
   else blocTool.setMode('blocks');
+  if (why) planSay(why);
 };
-document.getElementById('blocUndo').onclick = () => {
+document.getElementById('blocUndo').onclick = async () => {
+  /* v29 : sur l'onglet Plan, Annuler agit sur les blocs du plan (les mêmes que ceux de la carte) */
+  if (opened && planOn()) {
+    const t = opened;
+    const T = await planReady(t, false);
+    if (opened !== t) return;
+    if (T) { T.undo(); return; }
+  }
   if (!opened || !blocTool) { toast('Aucun bloc à enlever.'); return; }
   blocTool.undo();
 };
