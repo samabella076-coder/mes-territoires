@@ -99,6 +99,24 @@ body.fs .zoomfloat { left:max(16px, env(safe-area-inset-left)); bottom:calc(120p
 #map .fond-clair { filter: saturate(.35) brightness(1.08) contrast(.95); }
 #map .fond-sombre { filter: invert(1) hue-rotate(180deg) saturate(.6) brightness(.95) contrast(.9); }
 #map.fond-nuit { background:#1e1e1e; }
+/* v33 : vue 3D */
+.v3d { position:absolute; inset:0; z-index:450; overflow:hidden; background:#cfc8bc; touch-action:none; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
+.v3d canvas { position:absolute; left:0; top:0; width:100%; height:100%; display:block; touch-action:none; }
+.v3d-lab { position:absolute; inset:0; pointer-events:none; overflow:hidden; }
+.v3d-lab span { position:absolute; left:0; top:0; padding:1px 6px; border-radius:10px; color:#fff; font:700 12px/16px system-ui, sans-serif; white-space:nowrap; }
+.v3d-top { position:absolute; right:10px; top:10px; display:flex; flex-direction:column; gap:8px; }
+.v3d-zoom { position:absolute; right:10px; bottom:30px; display:flex; flex-direction:column; gap:8px; }
+.v3d-top button, .v3d-zoom button { width:44px; height:44px; min-height:0; padding:0; border:0; border-radius:22px; background:rgba(20,20,20,.82); color:#fff; font:700 16px/44px system-ui, sans-serif; display:flex; align-items:center; justify-content:center; touch-action:manipulation; }
+.v3d-zoom button { font-size:22px; }
+.v3d-n svg { transition:transform .1s linear; }
+.v3d-note { position:absolute; left:6px; bottom:6px; max-width:calc(100% - 70px); font-size:10.5px; line-height:1.3; color:#222; background:rgba(255,255,255,.78); padding:1px 6px; border-radius:2px; pointer-events:none; }
+.v3d-note:empty { display:none; }
+.v3d.v3d-dark .v3d-note { color:#eee; background:rgba(0,0,0,.55); }
+#mapScreen.en3d .sidebox { display:none; }
+#mapScreen.en3d .blocbar button { opacity:.35; pointer-events:none; }
+body.fs .v3d-top { top:calc(58px + env(safe-area-inset-top)); }
+body.fs .v3d-zoom { bottom:calc(118px + env(safe-area-inset-bottom)); }
+body.fs .v3d-note { bottom:calc(112px + env(safe-area-inset-bottom)); }
 </style>
 </head>
 <body>
@@ -203,6 +221,7 @@ body.fs .zoomfloat { left:max(16px, env(safe-area-inset-left)); bottom:calc(120p
 const KEY = 'proclamations-recus';
 let rows = [];
 let map, layer, opened = null;
+let v3 = null;
 function deviceId() {
   let d = localStorage.getItem('device-id');
   if (!d) {
@@ -303,6 +322,7 @@ function toast(msg) {
   toast._t = setTimeout(() => t.classList.remove('on'), 3200);
 }
 function show(id) {
+  if (id !== 'mapScreen' && v3) exit3D();
   if (id !== 'mapScreen') document.body.classList.remove('fs');
   document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id));
   const back = document.getElementById('back');
@@ -353,6 +373,7 @@ function getPlan(key) {
 }
 let mapFramed = null;
 function showView(which) {
+  if (which !== 'map' && v3) exit3D();
   blocsView(which);
   document.getElementById('tabPlan').classList.toggle('on', which === 'plan');
   document.getElementById('tabMap').classList.toggle('on', which === 'map');
@@ -3078,10 +3099,1066 @@ function applyBase(id, k) {
     if (fails === 4) giveUp();
   });
 }
+/* v3.73 — Vue 3D des cartes (Carte d'un territoire et Carte générale). Rien n'est enregistré ni changé :
+   c'est une autre façon de regarder la même carte. Le fond choisi (Clair, Rues, Plan IGN, Photo IGN…) est posé
+   au sol, les bâtiments sont montés à leur vraie hauteur (BD TOPO de l'IGN ; si l'IGN ne répond pas,
+   OpenStreetMap, hauteurs estimées), les contours (et les blocs) sont dessinés au sol.
+   Un doigt : déplacer. Deux doigts : zoomer et tourner. Deux doigts glissés vers le haut ou le bas : incliner. */
+const V3D_FOV = 0.6435011087932844;
+const V3D_WFS = 'https://data.geopf.fr/wfs/ows?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&OUTPUTFORMAT=application/json&COUNT=5000';
+/* essais dans l'ordre, le premier qui marche est gardé : coordonnées en mètres (EPSG:3857, pas d'ambiguïté
+   sur l'ordre lat/lng), avec puis sans la liste des champs ; puis en degrés ; puis l'autre nom de la couche */
+const V3D_WFS_TRY = [
+  { t: 'BDTOPO_V3:batiment', m: true, f: '&PROPERTYNAME=hauteur,nombre_d_etages,geometrie' },
+  { t: 'BDTOPO_V3:batiment', m: true, f: '' },
+  { t: 'BDTOPO_V3:batiment', m: false, f: '' },
+  { t: 'bd_topo:batiment', m: false, f: '' }
+];
+const V3D_OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter', 'https://maps.mail.ru/osm/tools/overpass/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
+/* OpenStreetMap n'a souvent pas la hauteur : on l'estime d'après le genre de bâtiment */
+const V3D_OSM_H = { house: 6, detached: 6, semidetached_house: 6, bungalow: 4, terrace: 7, residential: 7, apartments: 13, dormitory: 12,
+  garage: 3, garages: 3, carport: 3, shed: 2.5, hut: 2.5, roof: 4, greenhouse: 3, commercial: 8, retail: 6, supermarket: 7, office: 12,
+  industrial: 8, warehouse: 9, church: 15, chapel: 8, cathedral: 30, school: 9, university: 12, hospital: 15, public: 9, civic: 9, sports_hall: 9 };
+const V3D_CELLS = new Map();          /* bâtiments déjà chargés, par case (tuile z16), gardés tant que l'appli est ouverte */
+const V3D_NET = { k: 0, fails: 0, at: 0 };
+const V3D_CZ = 16;
+const V3D_BMIN = 15;                  /* zoom à partir duquel les bâtiments sont montrés */
+function v3dLat(y, z) { return Math.atan(Math.sinh(Math.PI * (1 - 2 * y / Math.pow(2, z)))) * 180 / Math.PI; }
+function v3dLng(x, z) { return x / Math.pow(2, z) * 360 - 180; }
+function v3dTX(lng, z) { return (lng + 180) / 360 * Math.pow(2, z); }
+function v3dTY(lat, z) { const r = Math.max(-85, Math.min(85, lat)) * Math.PI / 180; return (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * Math.pow(2, z); }
+function v3dMerc(lat, lng) { return [lng * Math.PI / 180 * 6378137, Math.log(Math.tan(Math.PI / 4 + lat * Math.PI / 360)) * 6378137]; }
+function v3dUnmerc(x, y) { return [(2 * Math.atan(Math.exp(y / 6378137)) - Math.PI / 2) * 180 / Math.PI, x / 6378137 * 180 / Math.PI]; }
+function v3dInRing(p, ring) {
+  let n = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const a = ring[i], b = ring[j];
+    if ((a[0] > p[0]) !== (b[0] > p[0]) && p[1] < (b[1] - a[1]) * (p[0] - a[0]) / (b[0] - a[0]) + a[1]) n = !n;
+  }
+  return n;
+}
+function v3dHex(h, a) {
+  const s = String(h || '#888').replace('#', ''), f = s.length === 3 ? s.split('').map(c => c + c).join('') : s;
+  return [parseInt(f.slice(0, 2), 16) / 255, parseInt(f.slice(2, 4), 16) / 255, parseInt(f.slice(4, 6), 16) / 255, a == null ? 1 : a];
+}
+/* Découpage d'un polygone (avec ses trous) en triangles : algorithme « earcut » (Mapbox, licence ISC), version courte. */
+const v3dEarcut = (() => {
+  function earcut(data, holes) {
+    const hasHoles = holes && holes.length, outerLen = hasHoles ? holes[0] * 2 : data.length;
+    let outer = linkedList(data, 0, outerLen, true);
+    const tri = [];
+    if (!outer || outer.next === outer.prev) return tri;
+    if (hasHoles) outer = eliminateHoles(data, holes, outer);
+    earcutLinked(outer, tri, 0);
+    return tri;
+  }
+  function linkedList(data, start, end, clockwise) {
+    let last = null;
+    if (clockwise === (signedArea(data, start, end) > 0)) { for (let i = start; i < end; i += 2) last = insertNode(i, data[i], data[i + 1], last); }
+    else { for (let i = end - 2; i >= start; i -= 2) last = insertNode(i, data[i], data[i + 1], last); }
+    if (last && equals(last, last.next)) { removeNode(last); last = last.next; }
+    return last;
+  }
+  function filterPoints(start, end) {
+    if (!start) return start;
+    if (!end) end = start;
+    let p = start, again;
+    do {
+      again = false;
+      if (!p.steiner && (equals(p, p.next) || area(p.prev, p, p.next) === 0)) {
+        removeNode(p);
+        p = end = p.prev;
+        if (p === p.next) break;
+        again = true;
+      } else p = p.next;
+    } while (again || p !== end);
+    return end;
+  }
+  function earcutLinked(ear, tri, pass) {
+    if (!ear) return;
+    let stop = ear;
+    while (ear.prev !== ear.next) {
+      const prev = ear.prev, next = ear.next;
+      if (isEar(ear)) {
+        tri.push(prev.i / 2 | 0, ear.i / 2 | 0, next.i / 2 | 0);
+        removeNode(ear);
+        ear = next.next;
+        stop = next.next;
+        continue;
+      }
+      ear = next;
+      if (ear === stop) {
+        if (!pass) earcutLinked(filterPoints(ear), tri, 1);
+        else if (pass === 1) { ear = cureLocalIntersections(filterPoints(ear), tri); earcutLinked(ear, tri, 2); }
+        else if (pass === 2) splitEarcut(ear, tri);
+        break;
+      }
+    }
+  }
+  function isEar(ear) {
+    const a = ear.prev, b = ear, c = ear.next;
+    if (area(a, b, c) >= 0) return false;
+    const x0 = Math.min(a.x, b.x, c.x), y0 = Math.min(a.y, b.y, c.y), x1 = Math.max(a.x, b.x, c.x), y1 = Math.max(a.y, b.y, c.y);
+    let p = c.next;
+    while (p !== a) {
+      if (p.x >= x0 && p.x <= x1 && p.y >= y0 && p.y <= y1 && pointInTriangle(a.x, a.y, b.x, b.y, c.x, c.y, p.x, p.y) && area(p.prev, p, p.next) >= 0) return false;
+      p = p.next;
+    }
+    return true;
+  }
+  function cureLocalIntersections(start, tri) {
+    let p = start;
+    do {
+      const a = p.prev, b = p.next.next;
+      if (!equals(a, b) && intersects(a, p, p.next, b) && locallyInside(a, b) && locallyInside(b, a)) {
+        tri.push(a.i / 2 | 0, p.i / 2 | 0, b.i / 2 | 0);
+        removeNode(p);
+        removeNode(p.next);
+        p = start = b;
+      }
+      p = p.next;
+    } while (p !== start);
+    return filterPoints(p);
+  }
+  function splitEarcut(start, tri) {
+    let a = start;
+    do {
+      let b = a.next.next;
+      while (b !== a.prev) {
+        if (a.i !== b.i && isValidDiagonal(a, b)) {
+          let c = splitPolygon(a, b);
+          a = filterPoints(a, a.next);
+          c = filterPoints(c, c.next);
+          earcutLinked(a, tri, 0);
+          earcutLinked(c, tri, 0);
+          return;
+        }
+        b = b.next;
+      }
+      a = a.next;
+    } while (a !== start);
+  }
+  function eliminateHoles(data, holes, outer) {
+    const queue = [];
+    for (let i = 0; i < holes.length; i++) {
+      const start = holes[i] * 2, end = i < holes.length - 1 ? holes[i + 1] * 2 : data.length;
+      const list = linkedList(data, start, end, false);
+      if (!list) continue;
+      if (list === list.next) list.steiner = true;
+      queue.push(getLeftmost(list));
+    }
+    queue.sort((a, b) => a.x - b.x);
+    for (let i = 0; i < queue.length; i++) outer = eliminateHole(queue[i], outer);
+    return outer;
+  }
+  function eliminateHole(hole, outer) {
+    const bridge = findHoleBridge(hole, outer);
+    if (!bridge) return outer;
+    const bridgeReverse = splitPolygon(bridge, hole);
+    const filtered = filterPoints(bridge, bridge.next);
+    filterPoints(bridgeReverse, bridgeReverse.next);
+    return outer === bridge ? filtered : outer;
+  }
+  function findHoleBridge(hole, outer) {
+    let p = outer, qx = -Infinity, m = null;
+    const hx = hole.x, hy = hole.y;
+    do {
+      if (hy <= p.y && hy >= p.next.y && p.next.y !== p.y) {
+        const x = p.x + (hy - p.y) * (p.next.x - p.x) / (p.next.y - p.y);
+        if (x <= hx && x > qx) {
+          qx = x;
+          m = p.x < p.next.x ? p : p.next;
+          if (x === hx) return m;
+        }
+      }
+      p = p.next;
+    } while (p !== outer);
+    if (!m) return null;
+    const stop = m, mx = m.x, my = m.y;
+    let tanMin = Infinity;
+    p = m;
+    do {
+      if (hx >= p.x && p.x >= mx && hx !== p.x && pointInTriangle(hy < my ? hx : qx, hy, mx, my, hy < my ? qx : hx, hy, p.x, p.y)) {
+        const tan = Math.abs(hy - p.y) / (hx - p.x);
+        if (locallyInside(p, hole) && (tan < tanMin || (tan === tanMin && (p.x > m.x || (p.x === m.x && sectorContainsSector(m, p)))))) { m = p; tanMin = tan; }
+      }
+      p = p.next;
+    } while (p !== stop);
+    return m;
+  }
+  function sectorContainsSector(m, p) { return area(m.prev, m, p.prev) < 0 && area(p.next, m, m.next) < 0; }
+  function getLeftmost(start) {
+    let p = start, left = start;
+    do { if (p.x < left.x || (p.x === left.x && p.y < left.y)) left = p; p = p.next; } while (p !== start);
+    return left;
+  }
+  function pointInTriangle(ax, ay, bx, by, cx, cy, px, py) {
+    return (cx - px) * (ay - py) >= (ax - px) * (cy - py) && (ax - px) * (by - py) >= (bx - px) * (ay - py) && (bx - px) * (cy - py) >= (cx - px) * (by - py);
+  }
+  function isValidDiagonal(a, b) {
+    return a.next.i !== b.i && a.prev.i !== b.i && !intersectsPolygon(a, b) &&
+      ((locallyInside(a, b) && locallyInside(b, a) && middleInside(a, b) && (area(a.prev, a, b.prev) || area(a, b.prev, b))) ||
+       (equals(a, b) && area(a.prev, a, a.next) > 0 && area(b.prev, b, b.next) > 0));
+  }
+  function area(p, q, r) { return (q.y - p.y) * (r.x - q.x) - (q.x - p.x) * (r.y - q.y); }
+  function equals(a, b) { return a.x === b.x && a.y === b.y; }
+  function intersects(p1, q1, p2, q2) {
+    const o1 = sign(area(p1, q1, p2)), o2 = sign(area(p1, q1, q2)), o3 = sign(area(p2, q2, p1)), o4 = sign(area(p2, q2, q1));
+    if (o1 !== o2 && o3 !== o4) return true;
+    if (o1 === 0 && onSegment(p1, p2, q1)) return true;
+    if (o2 === 0 && onSegment(p1, q2, q1)) return true;
+    if (o3 === 0 && onSegment(p2, p1, q2)) return true;
+    if (o4 === 0 && onSegment(p2, q1, q2)) return true;
+    return false;
+  }
+  function onSegment(p, q, r) { return q.x <= Math.max(p.x, r.x) && q.x >= Math.min(p.x, r.x) && q.y <= Math.max(p.y, r.y) && q.y >= Math.min(p.y, r.y); }
+  function sign(n) { return n > 0 ? 1 : n < 0 ? -1 : 0; }
+  function intersectsPolygon(a, b) {
+    let p = a;
+    do {
+      if (p.i !== a.i && p.next.i !== a.i && p.i !== b.i && p.next.i !== b.i && intersects(p, p.next, a, b)) return true;
+      p = p.next;
+    } while (p !== a);
+    return false;
+  }
+  function locallyInside(a, b) {
+    return area(a.prev, a, a.next) < 0 ? area(a, b, a.next) >= 0 && area(a, a.prev, b) >= 0 : area(a, b, a.prev) < 0 || area(a, a.next, b) < 0;
+  }
+  function middleInside(a, b) {
+    let p = a, inside = false;
+    const px = (a.x + b.x) / 2, py = (a.y + b.y) / 2;
+    do {
+      if (((p.y > py) !== (p.next.y > py)) && p.next.y !== p.y && (px < (p.next.x - p.x) * (py - p.y) / (p.next.y - p.y) + p.x)) inside = !inside;
+      p = p.next;
+    } while (p !== a);
+    return inside;
+  }
+  function splitPolygon(a, b) {
+    const a2 = node(a.i, a.x, a.y), b2 = node(b.i, b.x, b.y), an = a.next, bp = b.prev;
+    a.next = b; b.prev = a;
+    a2.next = an; an.prev = a2;
+    b2.next = a2; a2.prev = b2;
+    bp.next = b2; b2.prev = bp;
+    return b2;
+  }
+  function insertNode(i, x, y, last) {
+    const p = node(i, x, y);
+    if (!last) { p.prev = p; p.next = p; }
+    else { p.next = last.next; p.prev = last; last.next.prev = p; last.next = p; }
+    return p;
+  }
+  function removeNode(p) { p.next.prev = p.prev; p.prev.next = p.next; }
+  function node(i, x, y) { return { i, x, y, prev: null, next: null, steiner: false }; }
+  function signedArea(data, start, end) {
+    let sum = 0;
+    for (let i = start, j = end - 2; i < end; i += 2) { sum += (data[j] - data[i]) * (data[i + 1] + data[j + 1]); j = i; }
+    return sum;
+  }
+  return earcut;
+})();
+async function v3dGet(url, ms) {
+  const ctl = window.AbortController ? new AbortController() : null;
+  const t = setTimeout(() => { if (ctl) ctl.abort(); }, ms);
+  try {
+    const r = await fetch(url, ctl ? { signal: ctl.signal } : undefined);
+    if (!r.ok) throw new Error('http ' + r.status);
+    return await r.text();
+  } finally { clearTimeout(t); }
+}
+/* Réponse de l'IGN (GeoJSON) -> bâtiments [{ rings: [[lat, lng]…]…, h }]. L'ordre et l'unité des coordonnées
+   sont reconnus en regardant où tombe le premier point (dans la case demandée). */
+function v3dIGN(txt, b) {
+  const j = JSON.parse(txt);
+  if (!j || !Array.isArray(j.features)) throw new Error('wfs');
+  const tryAll = c => {
+    const a = +c[0], d = +c[1], pad = 0.05;
+    const ok = q => q[0] > b.s - pad && q[0] < b.n + pad && q[1] > b.w - pad && q[1] < b.e + pad;
+    if (Math.abs(a) > 1000 || Math.abs(d) > 1000) { const q = v3dUnmerc(a, d); return ok(q) ? 'm' : null; }
+    if (ok([d, a])) return 'xy';
+    if (ok([a, d])) return 'yx';
+    return null;
+  };
+  let mode = null;
+  const out = [];
+  for (const f of j.features) {
+    const g = f && f.geometry, p = (f && f.properties) || {};
+    if (!g || !Array.isArray(g.coordinates)) continue;
+    const polys = g.type === 'Polygon' ? [g.coordinates] : g.type === 'MultiPolygon' ? g.coordinates : [];
+    let h = parseFloat(p.hauteur);
+    if (!(h > 0)) { const n = parseFloat(p.nombre_d_etages); h = n > 0 ? n * 3 : 0; }
+    if (!(h > 0)) h = 4;
+    for (const rings of polys) {
+      if (!Array.isArray(rings) || !Array.isArray(rings[0]) || rings[0].length < 4) continue;
+      if (!mode) { mode = tryAll(rings[0][0]); if (!mode) throw new Error('crs'); }
+      const conv = c => mode === 'm' ? v3dUnmerc(+c[0], +c[1]) : mode === 'xy' ? [+c[1], +c[0]] : [+c[0], +c[1]];
+      out.push({ rings: rings.map(r => r.map(conv)), h: Math.max(2.5, Math.min(250, h)) });
+    }
+  }
+  /* des objets mais aucune forme lisible (champ de la forme mal nommé, par exemple) : on essaie autrement */
+  if (j.features.length && !out.length) throw new Error('geom');
+  return out;
+}
+function v3dOSM(txt) {
+  const j = JSON.parse(txt);
+  if (!j || !Array.isArray(j.elements)) throw new Error('osm');
+  const out = [];
+  j.elements.forEach(w => {
+    if (!w || w.type !== 'way' || !Array.isArray(w.geometry) || w.geometry.length < 4) return;
+    const t = w.tags || {};
+    if (!t.building || t.building === 'no') return;
+    let h = parseFloat(String(t.height || '').replace(',', '.'));
+    if (!(h > 0)) { const lv = parseFloat(t['building:levels']); if (lv > 0) h = lv * 3 + 1; }
+    if (!(h > 0)) h = V3D_OSM_H[t.building] || 6;
+    out.push({ rings: [w.geometry.map(q => [+q.lat, +q.lon])], h: Math.max(2.5, Math.min(250, h)) });
+  });
+  return out;
+}
+/* Une case de bâtiments : IGN d'abord, sinon OpenStreetMap. Chaque bâtiment est gardé dans la case où tombe
+   son milieu (pas de doublon entre deux cases voisines). */
+function v3dCell(x, y) {
+  const key = x + '/' + y;
+  let c = V3D_CELLS.get(key);
+  if (c && (c.state !== 'fail' || Date.now() - c.at < 60000)) return c;
+  c = { key, x, y, state: 'loading', at: Date.now(), list: [], src: '' };
+  V3D_CELLS.set(key, c);
+  const b = { s: v3dLat(y + 1, V3D_CZ), n: v3dLat(y, V3D_CZ), w: v3dLng(x, V3D_CZ), e: v3dLng(x + 1, V3D_CZ) };
+  const own = o => {
+    const r = o.rings[0];
+    let la = 0, ln = 0;
+    r.forEach(q => { la += q[0]; ln += q[1]; });
+    la /= r.length; ln /= r.length;
+    return la >= b.s && la < b.n && ln >= b.w && ln < b.e;
+  };
+  c.done = (async () => {
+    if (!(V3D_NET.fails >= 3 && Date.now() - V3D_NET.at < 300000)) {
+      const mA = v3dMerc(b.s, b.w), mB = v3dMerc(b.n, b.e);
+      const boxM = [mA[0], mA[1], mB[0], mB[1]].map(v => v.toFixed(2)).join(',') + ',EPSG:3857';
+      const boxD = [b.s, b.w, b.n, b.e].map(v => v.toFixed(7)).join(',') + ',urn:ogc:def:crs:EPSG::4326';
+      for (let k = V3D_NET.k; k < V3D_WFS_TRY.length; k++) {
+        const v = V3D_WFS_TRY[k];
+        const url = V3D_WFS + '&TYPENAMES=' + v.t + (v.m ? '&SRSNAME=EPSG:3857&BBOX=' + boxM : '&SRSNAME=EPSG:4326&BBOX=' + boxD) + v.f;
+        try {
+          const list = v3dIGN(await v3dGet(url, 30000), b);
+          V3D_NET.k = k; V3D_NET.fails = 0;
+          c.list = list.filter(own); c.src = 'IGN'; c.state = 'ok';
+          return c;
+        } catch (e) {
+          if (e && (e.name === 'TypeError' || e.name === 'AbortError')) break;
+        }
+      }
+      V3D_NET.fails += 1; V3D_NET.at = Date.now();
+    }
+    const q = '[out:json][timeout:25];way["building"](' + [b.s, b.w, b.n, b.e].map(v => v.toFixed(6)).join(',') + ');out geom;';
+    for (const url of V3D_OVERPASS) {
+      try {
+        const list = v3dOSM(await v3dGet(url + '?data=' + encodeURIComponent(q), 30000));
+        c.list = list.filter(own); c.src = 'OSM'; c.state = 'ok';
+        return c;
+      } catch (e) {}
+    }
+    c.state = 'fail'; c.at = Date.now();
+    return c;
+  })();
+  return c;
+}
+/* filtres de couleur des fonds Clair et Sombre (les mêmes que sur la carte à plat) */
+function v3dFilter(cls) {
+  const steps = { 'fond-clair': [['s', .35], ['b', 1.08], ['c', .95]], 'fond-sombre': [['i', 1], ['h', 180], ['s', .6], ['b', .95], ['c', .9]] }[cls] || [];
+  const M = new Float32Array(45), B = new Float32Array(15);
+  steps.forEach((st, k) => {
+    const v = st[1];
+    let m, b = [0, 0, 0];
+    if (st[0] === 's') m = [.213 + .787 * v, .715 - .715 * v, .072 - .072 * v, .213 - .213 * v, .715 + .285 * v, .072 - .072 * v, .213 - .213 * v, .715 - .715 * v, .072 + .928 * v];
+    else if (st[0] === 'b') m = [v, 0, 0, 0, v, 0, 0, 0, v];
+    else if (st[0] === 'c') { m = [v, 0, 0, 0, v, 0, 0, 0, v]; b = [.5 - .5 * v, .5 - .5 * v, .5 - .5 * v]; }
+    else if (st[0] === 'i') { m = [1 - 2 * v, 0, 0, 0, 1 - 2 * v, 0, 0, 0, 1 - 2 * v]; b = [v, v, v]; }
+    else {
+      const a = v * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
+      m = [.213 + c * .787 - s * .213, .715 - c * .715 - s * .715, .072 - c * .072 + s * .928,
+           .213 - c * .213 + s * .143, .715 + c * .285 + s * .140, .072 - c * .072 - s * .283,
+           .213 - c * .213 - s * .787, .715 - c * .715 + s * .715, .072 + c * .928 + s * .072];
+    }
+    for (let r = 0; r < 3; r++) for (let col = 0; col < 3; col++) M[k * 9 + col * 3 + r] = m[r * 3 + col];
+    B.set(b, k * 3);
+  });
+  return { M, B, n: steps.length };
+}
+function v3dMul(a, b) {
+  const o = new Float32Array(16);
+  for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) {
+    let s = 0;
+    for (let k = 0; k < 4; k++) s += a[k * 4 + r] * b[c * 4 + k];
+    o[c * 4 + r] = s;
+  }
+  return o;
+}
+/* host : le cadre de la carte. opt : center [lat, lng], zoom, minZoom, maxZoom, base (le fond), rings (contours),
+   blocks, onTap(latlng), onExit(), onHint(texte). Renvoie null si le téléphone n'a pas la 3D (WebGL). */
+function make3D(host, opt) {
+  const cv = document.createElement('canvas');
+  const glOpt = { alpha: false, antialias: true, depth: true, stencil: false, premultipliedAlpha: false };
+  let gl = null;
+  try { gl = cv.getContext('webgl', glOpt) || cv.getContext('experimental-webgl', glOpt); } catch (e) { gl = null; }
+  if (!gl) return null;
+  const wrap = document.createElement('div');
+  wrap.className = 'v3d';
+  wrap.innerHTML = '<div class="v3d-lab"></div>'
+    + '<div class="v3d-top"><button type="button" class="v3d-2d">2D</button>'
+    + '<button type="button" class="v3d-n" aria-label="Nord en haut" title="Nord en haut"><svg viewBox="0 0 24 24" width="24" height="24"><path d="M12 2.5 16.2 12 12 10.4 7.8 12Z" fill="#ef5350"/><path d="M12 21.5 7.8 12 12 13.6 16.2 12Z" fill="#e0e0e0"/></svg></button></div>'
+    + '<div class="v3d-zoom"><button type="button" class="v3d-in" aria-label="Zoom avant">+</button><button type="button" class="v3d-out" aria-label="Zoom arrière">−</button></div>'
+    + '<div class="v3d-note"></div>';
+  wrap.insertBefore(cv, wrap.firstChild);
+  host.appendChild(wrap);
+  const lab = wrap.querySelector('.v3d-lab'), noteEl = wrap.querySelector('.v3d-note'), needle = wrap.querySelector('.v3d-n svg');
+  const lat0 = opt.center[0], lng0 = opt.center[1], cos0 = Math.cos(lat0 * Math.PI / 180);
+  const kx = 111320 * cos0, ky = 110540;
+  const toL = q => [(q[1] - lng0) * kx, (q[0] - lat0) * ky];
+  const toLL = p => [lat0 + p[1] / ky, lng0 + p[0] / kx];
+  const minZ = opt.minZoom || 9, maxZ = opt.maxZoom || 20;
+  let cx = 0, cy = 0, Z = Math.max(minZ, Math.min(maxZ, opt.zoom || 16)), bear = 0, pitch = 55;
+  let alive = true, raf = 0, frameNo = 0, cw = 1, ch = 1, C = null, enabled = 0;
+  let style = null, srcK = 0, srcFails = 0, srcLoads = 0, filt = null, bg = [.81, .78, .74], bBase = [.93, .91, .88];
+  let rings = [], blocks = [], pal = [], ovFill = null, ovLine = null, labels = [];
+  const tiles = new Map();
+  let inflight = 0;
+  const geos = new Map();
+  let loadingCells = 0, cellsDrawn = [], cellNote = '', groundOK = false;
+  /* ---- WebGL ---- */
+  function prog(vs, fs, attrs) {
+    const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; };
+    const p = gl.createProgram();
+    gl.attachShader(p, sh(gl.VERTEX_SHADER, vs));
+    gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs));
+    attrs.forEach((a, i) => gl.bindAttribLocation(p, i, a));
+    gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+    const u = {}, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
+    for (let i = 0; i < n; i++) { const info = gl.getActiveUniform(p, i); u[info.name.replace(/\[0\]$/, '')] = gl.getUniformLocation(p, info.name); }
+    return { p, u, n: attrs.length };
+  }
+  let PG, PC, PL, PB;
+  try {
+    PG = prog('attribute vec2 aP;attribute vec2 aT;uniform mat4 uM;varying vec2 vT;void main(){vT=aT;gl_Position=uM*vec4(aP,0.0,1.0);}',
+      'precision mediump float;uniform sampler2D uS;uniform mat3 uC[5];uniform vec3 uD[5];uniform int uN;uniform float uA;varying vec2 vT;'
+      + 'void main(){vec4 c=texture2D(uS,vT);vec3 r=c.rgb;for(int i=0;i<5;i++){if(i>=uN)break;r=clamp(uC[i]*r+uD[i],0.0,1.0);}gl_FragColor=vec4(r,c.a*uA);}', ['aP', 'aT']);
+    PC = prog('attribute vec2 aP;attribute vec4 aC;uniform mat4 uM;varying vec4 vC;void main(){vC=aC;gl_Position=uM*vec4(aP,0.0,1.0);}',
+      'precision mediump float;varying vec4 vC;void main(){gl_FragColor=vC;}', ['aP', 'aC']);
+    PL = prog('attribute vec2 aP;attribute vec2 aO;attribute vec4 aC;uniform mat4 uM;uniform float uW;varying vec4 vC;void main(){vC=aC;gl_Position=uM*vec4(aP+aO*uW,0.0,1.0);}',
+      'precision mediump float;varying vec4 vC;void main(){gl_FragColor=vC;}', ['aP', 'aO', 'aC']);
+    PB = prog('attribute vec3 aP;attribute float aS;attribute float aK;uniform mat4 uM;uniform vec3 uB;uniform vec3 uK[13];uniform float uT;varying vec3 vC;'
+      + 'void main(){vec3 c=uB;if(aK>-0.5){c=mix(uB,uK[int(aK+0.5)],uT);}vC=c*aS;gl_Position=uM*vec4(aP,1.0);}',
+      'precision mediump float;varying vec3 vC;void main(){gl_FragColor=vec4(vC,1.0);}', ['aP', 'aS', 'aK']);
+  } catch (e) {
+    wrap.remove();
+    return null;
+  }
+  const aniso = gl.getExtension('EXT_texture_filter_anisotropic') || gl.getExtension('WEBKIT_EXT_texture_filter_anisotropic');
+  const groundBuf = gl.createBuffer();
+  function attrs(n) {
+    for (let i = enabled; i < n; i++) gl.enableVertexAttribArray(i);
+    for (let i = n; i < enabled; i++) gl.disableVertexAttribArray(i);
+    enabled = n;
+  }
+  /* ---- fond ---- */
+  function setBase(st) {
+    style = { id: st.id || '', cls: st.cls || '', src: (st.src || []).filter(s => s && s.url), labels: (st.labels || []).map(u => typeof u === 'string' ? { url: u, max: 19 } : u) };
+    srcK = 0; srcFails = 0; srcLoads = 0;
+    filt = v3dFilter(style.cls);
+    const dark = style.id === 'sombre', photo = /^(satellite|hybride|photoign)$/.test(style.id);
+    bg = dark ? [.12, .12, .13] : photo ? [.24, .26, .22] : [.81, .78, .74];
+    bBase = dark ? [.45, .45, .5] : photo ? [.88, .87, .85] : [.95, .93, .9];
+    wrap.classList.toggle('v3d-dark', dark || photo);
+    redraw();
+  }
+  function curSrc() { return style && style.src.length ? style.src[Math.min(srcK, style.src.length - 1)] : null; }
+  function tileURL(src, z, x, y) {
+    const s = src.sub ? src.sub[Math.abs(x + y) % src.sub.length] : '';
+    return src.url.replace('{z}', z).replace('{x}', x).replace('{y}', y).replace('{s}', s);
+  }
+  function tileGet(src, z, x, y, want) {
+    const key = src.url + '|' + z + '/' + x + '/' + y;
+    let t = tiles.get(key);
+    if (t) { t.used = frameNo; return t; }
+    if (!want || inflight >= 6) return null;
+    t = { st: 0, tex: null, used: frameNo };
+    tiles.set(key, t);
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    inflight++;
+    img.onload = () => {
+      inflight--;
+      if (!alive) return;
+      try {
+        const pot = v => v > 0 && (v & (v - 1)) === 0;
+        const tex = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, tex);
+        gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        if (pot(img.width) && pot(img.height)) {
+          gl.generateMipmap(gl.TEXTURE_2D);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+          if (aniso) gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(4, gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT) || 1));
+        } else gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+        t.tex = tex; t.st = 1;
+        if (src === curSrc()) srcLoads++;
+      } catch (e) { t.st = 2; }
+      redraw();
+    };
+    img.onerror = () => {
+      inflight--;
+      t.st = 2;
+      if (!alive) return;
+      /* serveur du fond qui ne répond pas : le même fond passe sur son serveur de secours */
+      if (src === curSrc() && !srcLoads && ++srcFails >= 4 && srcK + 1 < style.src.length && navigator.onLine !== false) { srcK++; srcFails = 0; }
+      redraw();
+    };
+    img.src = tileURL(src, z, x, y);
+    return t;
+  }
+  function evict() {
+    if (tiles.size <= 110) return;
+    const old = [...tiles.entries()].filter(e => e[1].used < frameNo && e[1].st !== 0).sort((a, b) => a[1].used - b[1].used);
+    for (const [k, t] of old) {
+      if (tiles.size <= 90) break;
+      if (t.tex) gl.deleteTexture(t.tex);
+      tiles.delete(k);
+    }
+  }
+  /* ---- caméra ---- */
+  function size() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    cw = Math.max(1, wrap.clientWidth); ch = Math.max(1, wrap.clientHeight);
+    const W = Math.round(cw * dpr), H = Math.round(ch * dpr);
+    if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+  }
+  function camera() {
+    const mpp = 40075016.686 * cos0 / (256 * Math.pow(2, Z));
+    const D = mpp * ch / (2 * Math.tan(V3D_FOV / 2));
+    const b = bear * Math.PI / 180, p = pitch * Math.PI / 180;
+    const f = [Math.sin(b), Math.cos(b)];
+    const eye = [cx - f[0] * D * Math.sin(p), cy - f[1] * D * Math.sin(p), D * Math.cos(p)];
+    const dir = [f[0] * Math.sin(p), f[1] * Math.sin(p), -Math.cos(p)];
+    const up = [f[0] * Math.cos(p), f[1] * Math.cos(p), Math.sin(p)];
+    const rt = [dir[1] * up[2] - dir[2] * up[1], dir[2] * up[0] - dir[0] * up[2], dir[0] * up[1] - dir[1] * up[0]];
+    const near = D * 0.05, far = D * 8, asp = cw / ch, fy = 1 / Math.tan(V3D_FOV / 2);
+    const P = [fy / asp, 0, 0, 0, 0, fy, 0, 0, 0, 0, (far + near) / (near - far), -1, 0, 0, 2 * far * near / (near - far), 0];
+    const dot = (a, c) => a[0] * c[0] + a[1] * c[1] + a[2] * c[2];
+    const V = [rt[0], up[0], -dir[0], 0, rt[1], up[1], -dir[1], 0, rt[2], up[2], -dir[2], 0, -dot(rt, eye), -dot(up, eye), dot(dir, eye), 1];
+    C = { mpp, D, eye, dir, up, rt, asp, M: v3dMul(P, V) };
+    C.foot = [[0, 0], [cw, 0], [cw, ch], [0, ch]].map(q => ground(q[0], q[1], true));
+  }
+  /* point du sol sous un point de l'écran (px CSS) */
+  function ground(px, py, clamp) {
+    const th = Math.tan(V3D_FOV / 2), nx = (2 * px / cw - 1) * th * C.asp, ny = (1 - 2 * py / ch) * th;
+    const r = [C.dir[0] + C.up[0] * ny + C.rt[0] * nx, C.dir[1] + C.up[1] * ny + C.rt[1] * nx, C.dir[2] + C.up[2] * ny + C.rt[2] * nx];
+    const maxD = C.D * 6;
+    if (r[2] < -1e-6) {
+      const t = -C.eye[2] / r[2], gx = C.eye[0] + r[0] * t, gy = C.eye[1] + r[1] * t;
+      if (!clamp || Math.hypot(gx - C.eye[0], gy - C.eye[1]) <= maxD) return [gx, gy];
+    } else if (!clamp) return null;
+    const hl = Math.hypot(r[0], r[1]) || 1;
+    return [C.eye[0] + r[0] / hl * maxD, C.eye[1] + r[1] / hl * maxD];
+  }
+  function proj(x, y, z) {
+    const M = C.M, w = M[3] * x + M[7] * y + M[11] * z + M[15];
+    if (w <= 1e-6) return null;
+    return [((M[0] * x + M[4] * y + M[8] * z + M[12]) / w + 1) / 2 * cw, (1 - (M[1] * x + M[5] * y + M[9] * z + M[13]) / w) / 2 * ch];
+  }
+  function hits(b, poly) {
+    let lo = Infinity, hi = -Infinity;
+    poly.forEach(p => { lo = Math.min(lo, p[0]); hi = Math.max(hi, p[0]); });
+    if (hi < b[0] || lo > b[2]) return false;
+    lo = Infinity; hi = -Infinity;
+    poly.forEach(p => { lo = Math.min(lo, p[1]); hi = Math.max(hi, p[1]); });
+    if (hi < b[1] || lo > b[3]) return false;
+    const R = [[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]]];
+    for (let i = 0; i < poly.length; i++) {
+      const a = poly[i], c = poly[(i + 1) % poly.length], nx = c[1] - a[1], ny = a[0] - c[0];
+      let p0 = Infinity, p1 = -Infinity, r0 = Infinity, r1 = -Infinity;
+      poly.forEach(p => { const v = p[0] * nx + p[1] * ny; p0 = Math.min(p0, v); p1 = Math.max(p1, v); });
+      R.forEach(p => { const v = p[0] * nx + p[1] * ny; r0 = Math.min(r0, v); r1 = Math.max(r1, v); });
+      if (r1 < p0 || r0 > p1) return false;
+    }
+    return true;
+  }
+  function tileBox(z, x, y) {
+    return [(v3dLng(x, z) - lng0) * kx, (v3dLat(y + 1, z) - lat0) * ky, (v3dLng(x + 1, z) - lng0) * kx, (v3dLat(y, z) - lat0) * ky];
+  }
+  /* tuiles du sol : fines près de l'œil, plus grosses au loin */
+  function pickTiles(zMax) {
+    const xs = C.foot.map(p => p[0]), ys = C.foot.map(p => p[1]);
+    const A = toLL([Math.min(...xs), Math.min(...ys)]), B = toLL([Math.max(...xs), Math.max(...ys)]);
+    const z0 = Math.max(0, Math.min(zMax, Math.round(Z)) - 5);
+    const x0 = Math.floor(v3dTX(A[1], z0)), x1 = Math.floor(v3dTX(B[1], z0)), y0 = Math.floor(v3dTY(B[0], z0)), y1 = Math.floor(v3dTY(A[0], z0));
+    const out = [];
+    const visit = (z, x, y) => {
+      const b = tileBox(z, x, y);
+      if (!hits(b, C.foot)) return;
+      const qx = Math.max(b[0], Math.min(C.eye[0], b[2])), qy = Math.max(b[1], Math.min(C.eye[1], b[3]));
+      const d = Math.hypot(qx - C.eye[0], qy - C.eye[1], C.eye[2]);
+      const want = Z + Math.log2(C.D / Math.max(d, 1));
+      if (z < zMax && z < want - 0.5 && out.length < 150) { for (let k = 0; k < 4; k++) visit(z + 1, 2 * x + (k & 1), 2 * y + (k >> 1)); }
+      else out.push({ z, x, y, b, d });
+    };
+    for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) visit(z0, x, y);
+    return out.sort((a, b) => a.d - b.d);
+  }
+  function texFor(src, t, want) {
+    const k0 = Math.max(0, t.z - Math.min(src.max || 19, 20));
+    for (let k = k0; k <= Math.min(t.z, k0 + 8); k++) {
+      const e = tileGet(src, t.z - k, t.x >> k, t.y >> k, want && k === k0);
+      if (e && e.st === 1) {
+        const n = 1 << k, fx = (t.x - ((t.x >> k) << k)) / n, fy = (t.y - ((t.y >> k) << k)) / n;
+        return { tex: e.tex, u0: fx, v0: fy, u1: fx + 1 / n, v1: fy + 1 / n };
+      }
+    }
+    return null;
+  }
+  function drawLayer(src, list, filtered) {
+    const draws = [];
+    list.forEach(t => { const u = texFor(src, t, true); if (u) draws.push([t.b, u]); });
+    if (!draws.length) return 0;
+    const a = new Float32Array(draws.length * 24);
+    draws.forEach((d, i) => {
+      const b = d[0], u = d[1];
+      a.set([b[0], b[3], u.u0, u.v0, b[2], b[3], u.u1, u.v0, b[2], b[1], u.u1, u.v1,
+             b[0], b[3], u.u0, u.v0, b[2], b[1], u.u1, u.v1, b[0], b[1], u.u0, u.v1], i * 24);
+    });
+    gl.useProgram(PG.p);
+    gl.uniformMatrix4fv(PG.u.uM, false, C.M);
+    gl.uniform1i(PG.u.uS, 0);
+    gl.uniformMatrix3fv(PG.u.uC, false, filt.M);
+    gl.uniform3fv(PG.u.uD, filt.B);
+    gl.uniform1i(PG.u.uN, filtered ? filt.n : 0);
+    gl.uniform1f(PG.u.uA, 1);
+    gl.bindBuffer(gl.ARRAY_BUFFER, groundBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, a, gl.DYNAMIC_DRAW);
+    attrs(2);
+    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 16, 0);
+    gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 16, 8);
+    gl.activeTexture(gl.TEXTURE0);
+    draws.forEach((d, i) => { gl.bindTexture(gl.TEXTURE_2D, d[1].tex); gl.drawArrays(gl.TRIANGLES, i * 6, 6); });
+    return draws.length;
+  }
+  function drawGround() {
+    const src = curSrc();
+    groundOK = false;
+    if (!src) return;
+    const list = pickTiles(Math.min(src.max || 19, 20));
+    gl.disable(gl.DEPTH_TEST);
+    gl.depthMask(false);
+    gl.disable(gl.BLEND);
+    groundOK = drawLayer(src, list, true) > 0;
+    if (style.labels.length) {
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+      style.labels.forEach(s => drawLayer(s, list, false));
+    }
+  }
+  /* ---- contours et blocs, posés au sol ---- */
+  function setRings(list) {
+    rings = (list || []).filter(r => r && Array.isArray(r.ring) && r.ring.length >= 3).map(r => {
+      const P = r.ring.map(toL);
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      P.forEach(p => { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); });
+      return Object.assign({}, r, { P, box: [x0, y0, x1, y1] });
+    });
+    const keys = [];
+    rings.forEach(r => { if (r.tint && keys.indexOf(r.tint) < 0 && keys.length < 13) keys.push(r.tint); r.k = r.tint ? keys.indexOf(r.tint) : -1; });
+    if (!pal.length || keys.join() !== pal.map(p => p.hex).join()) {
+      pal = keys.map(h => ({ hex: h, c: v3dHex(h) }));
+      geos.forEach(g => { gl.deleteBuffer(g.tb); gl.deleteBuffer(g.lb); });
+      geos.clear();
+    }
+    labels = rings.filter(r => r.label && r.spot).map(r => {
+      const el = document.createElement('span');
+      el.textContent = r.label;
+      el.style.background = r.color || '#555';
+      return { el, p: toL(r.spot), dim: !!r.dim };
+    });
+    lab.innerHTML = '';
+    labels.forEach(l => lab.appendChild(l.el));
+    buildOverlay();
+    redraw();
+  }
+  function setBlocks(list) {
+    blocks = (list || []).filter(b => b && Array.isArray(b.ring) && b.ring.length >= 3);
+    buildOverlay();
+    redraw();
+  }
+  function fillPoly(out, outer, holes, col) {
+    const flat = [], hi = [];
+    [outer].concat(holes || []).forEach((r, k) => { if (k) hi.push(flat.length / 2); r.forEach(q => { const p = toL(q); flat.push(p[0], p[1]); }); });
+    const tri = v3dEarcut(flat, hi);
+    for (let i = 0; i < tri.length; i++) out.push(flat[tri[i] * 2], flat[tri[i] * 2 + 1], col[0], col[1], col[2], col[3]);
+  }
+  function lineRing(out, P, w, col) {
+    const Q = [];
+    P.forEach(p => { const l = Q[Q.length - 1]; if (!l || Math.hypot(p[0] - l[0], p[1] - l[1]) > 0.01) Q.push(p); });
+    while (Q.length > 2 && Math.hypot(Q[0][0] - Q[Q.length - 1][0], Q[0][1] - Q[Q.length - 1][1]) <= 0.01) Q.pop();
+    const n = Q.length;
+    if (n < 2) return;
+    const nrm = (a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1; return [-dy / l, dx / l]; };
+    const off = Q.map((p, i) => {
+      const a = nrm(Q[(i - 1 + n) % n], p), b = nrm(p, Q[(i + 1) % n]);
+      let mx = a[0] + b[0], my = a[1] + b[1];
+      const ml = Math.hypot(mx, my);
+      if (ml < 1e-6) return [b[0] * w, b[1] * w];
+      mx /= ml; my /= ml;
+      const s = 1 / Math.max(0.3, mx * b[0] + my * b[1]);
+      return [mx * s * w, my * s * w];
+    });
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n, A = Q[i], B = Q[j], oa = off[i], ob = off[j];
+      const v = (p, o, s) => out.push(p[0], p[1], o[0] * s, o[1] * s, col[0], col[1], col[2], col[3]);
+      v(A, oa, 1); v(A, oa, -1); v(B, ob, 1);
+      v(B, ob, 1); v(A, oa, -1); v(B, ob, -1);
+    }
+  }
+  function buildOverlay() {
+    const F = [], Ln = [];
+    rings.forEach(r => { if (r.fillA > 0) fillPoly(F, r.ring, null, v3dHex(r.fill || r.color, r.fillA)); });
+    blocks.forEach(b => fillPoly(F, b.ring, b.holes, v3dHex('#43a047', 0.5)));
+    rings.forEach(r => { if ((r.lineA == null ? 1 : r.lineA) > 0) lineRing(Ln, r.P, r.lineW || 1.5, v3dHex(r.color, r.lineA == null ? 1 : r.lineA)); });
+    const up = (old, arr, stride) => {
+      if (old) gl.deleteBuffer(old.b);
+      if (!arr.length) return null;
+      const b = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, b);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(arr), gl.STATIC_DRAW);
+      return { b, n: arr.length / stride };
+    };
+    ovFill = up(ovFill, F, 6);
+    ovLine = up(ovLine, Ln, 8);
+  }
+  function drawOverlay() {
+    gl.disable(gl.DEPTH_TEST);
+    gl.depthMask(false);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    if (ovFill) {
+      gl.useProgram(PC.p);
+      gl.uniformMatrix4fv(PC.u.uM, false, C.M);
+      gl.bindBuffer(gl.ARRAY_BUFFER, ovFill.b);
+      attrs(2);
+      gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 24, 0);
+      gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 24, 8);
+      gl.drawArrays(gl.TRIANGLES, 0, ovFill.n);
+    }
+    if (ovLine) {
+      gl.useProgram(PL.p);
+      gl.uniformMatrix4fv(PL.u.uM, false, C.M);
+      gl.uniform1f(PL.u.uW, C.mpp);
+      gl.bindBuffer(gl.ARRAY_BUFFER, ovLine.b);
+      attrs(3);
+      gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 32, 0);
+      gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 32, 8);
+      gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 32, 16);
+      gl.drawArrays(gl.TRIANGLES, 0, ovLine.n);
+    }
+  }
+  /* ---- bâtiments ---- */
+  const SUN = [-0.55, -0.83];
+  function geoFor(c) {
+    let g = geos.get(c.key);
+    if (g) return g;
+    const T = [], Ln = [];
+    c.list.forEach(o => {
+      const R = o.rings.map(r => {
+        const a = r.map(toL);
+        while (a.length > 1 && Math.hypot(a[0][0] - a[a.length - 1][0], a[0][1] - a[a.length - 1][1]) < 0.01) a.pop();
+        return a;
+      }).filter(r => r.length >= 3);
+      if (!R.length) return;
+      const h = o.h;
+      let mx = 0, my = 0;
+      R[0].forEach(p => { mx += p[0]; my += p[1]; });
+      mx /= R[0].length; my /= R[0].length;
+      let k = -1;
+      for (const r of rings) {
+        if (r.k < 0 || mx < r.box[0] || mx > r.box[2] || my < r.box[1] || my > r.box[3]) continue;
+        if (v3dInRing(toLL([mx, my]), r.ring)) { k = r.k; break; }
+      }
+      const flat = [], hi = [];
+      R.forEach((r, i) => { if (i) hi.push(flat.length / 2); r.forEach(p => flat.push(p[0], p[1])); });
+      const tri = v3dEarcut(flat, hi);
+      for (let i = 0; i < tri.length; i++) T.push(flat[tri[i] * 2], flat[tri[i] * 2 + 1], h, 1, k);
+      R.forEach((r, ri) => {
+        let ar = 0;
+        for (let i = 0, j = r.length - 1; i < r.length; j = i++) ar += (r[j][0] - r[i][0]) * (r[j][1] + r[i][1]);
+        /* ar > 0 : sens des aiguilles d'une montre ; la face vue est à l'extérieur du bâtiment (dans la cour pour un trou) */
+        const sg = (ar > 0 ? -1 : 1) * (ri ? -1 : 1);
+        for (let i = 0; i < r.length; i++) {
+          const a = r[i], b = r[(i + 1) % r.length], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy);
+          if (l < 0.05) continue;
+          const nx = sg * dy / l, ny = -sg * dx / l;
+          const s = 0.6 + 0.3 * Math.max(0, nx * SUN[0] + ny * SUN[1]), s0 = s * 0.8;
+          T.push(a[0], a[1], 0, s0, k, b[0], b[1], 0, s0, k, b[0], b[1], h, s, k,
+                 a[0], a[1], 0, s0, k, b[0], b[1], h, s, k, a[0], a[1], h, s, k);
+          Ln.push(a[0], a[1], h, 0.72, k, b[0], b[1], h, 0.72, k);
+        }
+      });
+    });
+    const mk = arr => { if (!arr.length) return null; const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(arr), gl.STATIC_DRAW); return b; };
+    g = { tb: mk(T), tn: T.length / 5, lb: mk(Ln), ln: Ln.length / 5 };
+    geos.set(c.key, g);
+    return g;
+  }
+  function cellBox(x, y) { return tileBox(V3D_CZ, x, y); }
+  function wantCells() {
+    cellsDrawn = [];
+    if (Z < V3D_BMIN) { cellNote = 'Zoome pour voir les bâtiments en relief.'; return; }
+    const R = Math.max(300, Math.min(1200, C.D));
+    const A = toLL([cx - R, cy - R]), B = toLL([cx + R, cy + R]);
+    const x0 = Math.floor(v3dTX(A[1], V3D_CZ)), x1 = Math.floor(v3dTX(B[1], V3D_CZ)), y0 = Math.floor(v3dTY(B[0], V3D_CZ)), y1 = Math.floor(v3dTY(A[0], V3D_CZ));
+    const need = [];
+    for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) {
+      const b = cellBox(x, y);
+      if (!hits(b, C.foot)) continue;
+      const qx = Math.max(b[0], Math.min(cx, b[2])), qy = Math.max(b[1], Math.min(cy, b[3]));
+      const d = Math.hypot(qx - cx, qy - cy);
+      if (d > R) continue;
+      need.push({ x, y, d });
+    }
+    need.sort((a, b) => a.d - b.d);
+    let ok = 0, fail = 0, wait = 0, osm = 0;
+    need.forEach(n => {
+      let c = V3D_CELLS.get(n.x + '/' + n.y);
+      if ((!c || (c.state === 'fail' && Date.now() - c.at >= 60000)) && loadingCells < 2) {
+        loadingCells++;
+        c = v3dCell(n.x, n.y);
+        c.done.then(() => { loadingCells--; if (alive) redraw(); });
+      }
+      if (!c || c.state === 'loading') wait++;
+      else if (c.state === 'fail') fail++;
+      else { ok++; if (c.src === 'OSM') osm++; cellsDrawn.push(c); }
+    });
+    cellNote = wait ? 'Bâtiments : chargement…' : (fail && !ok) ? 'Bâtiments indisponibles (pas de réseau ?)' : ok ? 'Bâtiments : ' + (osm ? '© OpenStreetMap' : 'IGN BD TOPO') : '';
+  }
+  function drawBuildings() {
+    if (!cellsDrawn.length) return;
+    gl.enable(gl.DEPTH_TEST);
+    gl.depthFunc(gl.LEQUAL);
+    gl.depthMask(true);
+    gl.disable(gl.BLEND);
+    gl.useProgram(PB.p);
+    gl.uniformMatrix4fv(PB.u.uM, false, C.M);
+    gl.uniform3fv(PB.u.uB, new Float32Array(bBase));
+    const K = new Float32Array(39);
+    pal.forEach((p, i) => K.set(p.c.slice(0, 3), i * 3));
+    gl.uniform3fv(PB.u.uK, K);
+    gl.uniform1f(PB.u.uT, 0.5);
+    attrs(3);
+    const bind = b => {
+      gl.bindBuffer(gl.ARRAY_BUFFER, b);
+      gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 20, 0);
+      gl.vertexAttribPointer(1, 1, gl.FLOAT, false, 20, 12);
+      gl.vertexAttribPointer(2, 1, gl.FLOAT, false, 20, 16);
+    };
+    gl.enable(gl.POLYGON_OFFSET_FILL);
+    gl.polygonOffset(1, 1);
+    const G = cellsDrawn.map(geoFor);
+    G.forEach(g => { if (g.tb) { bind(g.tb); gl.drawArrays(gl.TRIANGLES, 0, g.tn); } });
+    gl.disable(gl.POLYGON_OFFSET_FILL);
+    G.forEach(g => { if (g.lb) { bind(g.lb); gl.drawArrays(gl.LINES, 0, g.ln); } });
+  }
+  /* ---- numéros (carte générale) ---- */
+  function placeLabels() {
+    const far = Z < 12;
+    labels.forEach(l => {
+      const s = far || l.dim ? null : proj(l.p[0], l.p[1], 0);
+      if (!s || s[0] < -30 || s[0] > cw + 30 || s[1] < -30 || s[1] > ch + 30) { l.el.style.display = 'none'; return; }
+      l.el.style.display = '';
+      l.el.style.transform = 'translate(' + s[0].toFixed(1) + 'px,' + s[1].toFixed(1) + 'px) translate(-50%,-50%)';
+    });
+  }
+  function note() {
+    const src = curSrc();
+    const t = [cellNote, src && src.attr && groundOK ? 'Fond ' + src.attr : ''].filter(Boolean).join(' · ');
+    if (noteEl.textContent !== t) noteEl.textContent = t;
+    needle.style.transform = 'rotate(' + (-bear).toFixed(1) + 'deg)';
+  }
+  function frame() {
+    raf = 0;
+    if (!alive) return;
+    if (!wrap.isConnected) { destroy(); return; }
+    frameNo++;
+    size();
+    camera();
+    gl.viewport(0, 0, cv.width, cv.height);
+    gl.clearColor(bg[0], bg[1], bg[2], 1);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    drawGround();
+    drawOverlay();
+    wantCells();
+    drawBuildings();
+    placeLabels();
+    note();
+    evict();
+  }
+  function redraw() { if (alive && !raf) raf = requestAnimationFrame(frame); }
+  /* ---- gestes ---- */
+  const ptr = new Map();
+  let g = null, tap = null;
+  function pos(e) { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }
+  function clampZ(z) { return Math.max(minZ, Math.min(maxZ, z)); }
+  function begin() {
+    camera();
+    const P = [...ptr.values()];
+    if (P.length === 1) g = { k: 1, grab: ground(P[0][0], P[0][1], false) };
+    else if (P.length >= 2) {
+      const a = P[0], b = P[1], m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+      g = { k: 2, a0: a, b0: b, d0: Math.max(10, Math.hypot(b[0] - a[0], b[1] - a[1])), r0: Math.atan2(b[1] - a[1], b[0] - a[0]), m0: m, z0: Z, be0: bear, p0: pitch, gm: ground(m[0], m[1], false), mode: null };
+    } else g = null;
+  }
+  function move() {
+    if (!g) return;
+    const P = [...ptr.values()];
+    if (g.k === 1 && P.length === 1) {
+      camera();
+      const q = ground(P[0][0], P[0][1], false);
+      if (g.grab && q) { cx += g.grab[0] - q[0]; cy += g.grab[1] - q[1]; }
+    } else if (g.k === 2 && P.length >= 2) {
+      const a = P[0], b = P[1], m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+      const d = Math.max(10, Math.hypot(b[0] - a[0], b[1] - a[1]));
+      let dr = Math.atan2(b[1] - a[1], b[0] - a[0]) - g.r0;
+      while (dr > Math.PI) dr -= 2 * Math.PI;
+      while (dr < -Math.PI) dr += 2 * Math.PI;
+      const dya = a[1] - g.a0[1], dyb = b[1] - g.b0[1];
+      if (!g.mode) {
+        /* deux doigts qui montent ou descendent ensemble (sans s'écarter ni tourner) : on incline ; sinon zoom et rotation */
+        const zoomed = Math.abs(Math.log(d / g.d0)), dxm = m[0] - g.m0[0], dym = m[1] - g.m0[1];
+        const vert = dya * dyb > 0 && Math.abs(dym) > 2 * Math.abs(dxm);
+        if (vert && Math.abs(dya) > 6 && Math.abs(dyb) > 6 && Math.abs(dym) > 10 && zoomed < 0.1 && Math.abs(dr) < 0.15) g.mode = 'tilt';
+        else if (zoomed > 0.06 || Math.abs(dr) > 0.12 || (!vert && Math.hypot(dxm, dym) > 12) || Math.hypot(dxm, dym) > 40) g.mode = 'zr';
+      }
+      if (g.mode === 'tilt') pitch = Math.max(0, Math.min(60, g.p0 - (m[1] - g.m0[1]) * 0.3));
+      else if (g.mode === 'zr') {
+        Z = clampZ(g.z0 + Math.log2(d / g.d0));
+        bear = ((g.be0 - dr * 180 / Math.PI) % 360 + 360) % 360;
+        camera();
+        const q = ground(m[0], m[1], false);
+        if (g.gm && q) { cx += g.gm[0] - q[0]; cy += g.gm[1] - q[1]; }
+      }
+    }
+    redraw();
+  }
+  cv.addEventListener('pointerdown', e => {
+    try { cv.setPointerCapture(e.pointerId); } catch (x) {}
+    ptr.set(e.pointerId, pos(e));
+    tap = ptr.size === 1 ? { p: pos(e), t: Date.now(), ok: true } : null;
+    begin();
+    e.preventDefault();
+  });
+  cv.addEventListener('pointermove', e => {
+    if (!ptr.has(e.pointerId)) return;
+    const p = pos(e);
+    ptr.set(e.pointerId, p);
+    if (tap && Math.hypot(p[0] - tap.p[0], p[1] - tap.p[1]) > 10) tap.ok = false;
+    move();
+  });
+  const up = e => {
+    if (!ptr.has(e.pointerId)) return;
+    ptr.delete(e.pointerId);
+    if (e.type === 'pointerup' && tap && tap.ok && !ptr.size && Date.now() - tap.t < 500 && opt.onTap) {
+      camera();
+      const q = ground(tap.p[0], tap.p[1], false);
+      if (q) opt.onTap(toLL(q));
+    }
+    if (ptr.size) tap = null;
+    begin();
+  };
+  cv.addEventListener('pointerup', up);
+  cv.addEventListener('pointercancel', up);
+  cv.addEventListener('wheel', e => {
+    e.preventDefault();
+    camera();
+    const p = pos(e), before = ground(p[0], p[1], false);
+    Z = clampZ(Z - e.deltaY * 0.0025);
+    camera();
+    const after = ground(p[0], p[1], false);
+    if (before && after) { cx += before[0] - after[0]; cy += before[1] - after[1]; }
+    redraw();
+  }, { passive: false });
+  cv.addEventListener('contextmenu', e => e.preventDefault());
+  cv.addEventListener('webglcontextlost', e => { e.preventDefault(); if (alive && opt.onExit) opt.onExit(); });
+  wrap.querySelector('.v3d-2d').onclick = () => { if (opt.onExit) opt.onExit(); };
+  wrap.querySelector('.v3d-n').onclick = () => { bear = 0; redraw(); };
+  wrap.querySelector('.v3d-in').onclick = () => { Z = clampZ(Math.round(Z) + 1); redraw(); };
+  wrap.querySelector('.v3d-out').onclick = () => { Z = clampZ(Math.round(Z) - 1); redraw(); };
+  let ro = null;
+  if (window.ResizeObserver) { ro = new ResizeObserver(() => redraw()); ro.observe(wrap); }
+  window.addEventListener('resize', redraw);
+  function destroy() {
+    if (!alive) return;
+    alive = false;
+    if (raf) cancelAnimationFrame(raf);
+    raf = 0;
+    if (ro) ro.disconnect();
+    window.removeEventListener('resize', redraw);
+    try { const x = gl.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); } catch (e) {}
+    wrap.remove();
+  }
+  setBase(opt.base || {});
+  setRings(opt.rings || []);
+  setBlocks(opt.blocks || []);
+  if (opt.onHint) opt.onHint('3D : un doigt pour déplacer, deux doigts pour zoomer et tourner, deux doigts glissés vers le haut ou le bas pour incliner. 2D pour revenir.');
+  redraw();
+  return {
+    setBase, setRings, setBlocks, destroy,
+    jump(c, z) { const p = toL(c.lat != null ? [c.lat, c.lng] : c); cx = p[0]; cy = p[1]; if (z != null) Z = clampZ(z); redraw(); },
+    getView() { const c = toLL([cx, cy]); return { center: c, zoom: Z, bearing: bear, pitch }; },
+    state() { return { cx, cy, Z, bear, pitch, center: toLL([cx, cy]), tiles: tiles.size, cells: cellsDrawn.length, note: noteEl.textContent, alive }; },
+    wrap
+  };
+}
+/* v33 — 3D (dans la liste des fonds), comme dans l'appli Territoires : le fond choisi au sol, les bâtiments en relief,
+   le contour et les blocs au sol. En 3D on ne peut rien modifier (Blocs et Annuler attendent) ; 2D pour revenir. */
+function exit3D() {
+  if (!v3) return;
+  const v = v3.getView();
+  v3.destroy();
+  v3 = null;
+  document.getElementById('map').style.visibility = '';
+  document.getElementById('mapScreen').classList.remove('en3d');
+  if (map) { try { map.invalidateSize(); map.setView(v.center, Math.min(22, Math.max(3, v.zoom)), { animate: false }); } catch (e) {} }
+}
+function enter3D() {
+  if (v3 || !map || !opened) return;
+  if (blocTool && blocTool.on()) { toast('Termine d’abord les blocs, puis choisis 3D.'); return; }
+  const c = map.getCenter();
+  const poly = opened.mapView && Array.isArray(opened.mapView.polygon) ? opened.mapView.polygon : [];
+  v3 = make3D(document.getElementById('mapWrap'), {
+    center: [c.lat, c.lng], zoom: map.getZoom(), minZoom: 12, maxZoom: 20,
+    base: MAP_BASES.find(m => m.id === baseId) || MAP_BASES[1],
+    rings: poly.length >= 3 ? [{ ring: poly, color: '#43a047', fillA: 0, lineW: 1.5, tint: '#e07b39' }] : [],
+    blocks: (Array.isArray(opened.blocks) ? opened.blocks : []).filter(b => b && Array.isArray(b.polygon) && b.polygon.length >= 3).map(b => ({ ring: b.polygon, holes: b.holes || [] })),
+    onExit: exit3D,
+    onHint: t => toast(t)
+  });
+  if (!v3) { toast('La 3D n’est pas possible sur ce téléphone.'); return; }
+  document.getElementById('map').style.visibility = 'hidden';
+  document.getElementById('mapScreen').classList.add('en3d');
+}
 function openFond() {
   const box = document.getElementById('sheetBox');
-  box.innerHTML = MAP_BASES.map(m => '<button type="button" data-id="' + m.id + '">' + (m.id === baseId ? '✓ ' : '') + m.label + '</button>').join('');
-  box.querySelectorAll('button').forEach(b => b.onclick = () => { applyBase(b.dataset.id); document.getElementById('sheet').classList.remove('on'); });
+  box.innerHTML = MAP_BASES.map(m => '<button type="button" data-id="' + m.id + '">' + (m.id === baseId ? '✓ ' : '') + m.label + '</button>').join('')
+    + '<button type="button" data-id="3d">' + (v3 ? '✓ ' : '') + '3D</button>';
+  box.querySelectorAll('button').forEach(b => b.onclick = () => {
+    document.getElementById('sheet').classList.remove('on');
+    if (b.dataset.id === '3d') {
+      if (v3) { exit3D(); return; }
+      /* depuis l'onglet Plan : on passe d'abord sur la Carte */
+      if (!document.getElementById('mapWrap').classList.contains('on')) { document.getElementById('tabMap').click(); setTimeout(enter3D, 150); }
+      else enter3D();
+      return;
+    }
+    applyBase(b.dataset.id);
+    if (v3) v3.setBase(MAP_BASES.find(m => m.id === baseId) || MAP_BASES[1]);
+  });
   document.getElementById('sheet').classList.add('on');
 }
 function frameMap(t) {
@@ -3096,6 +4173,7 @@ function frameMap(t) {
   }
 }
 function openMap(t) {
+  if (v3) exit3D();
   opened = t;
   show('mapScreen');
   if (!map) {
