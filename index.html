@@ -3103,13 +3103,17 @@ function applyBase(id, k) {
    c'est une autre façon de regarder la même carte. Le fond choisi (Clair, Rues, Plan IGN, Photo IGN…) est posé
    au sol, les bâtiments sont montés à leur vraie hauteur (BD TOPO de l'IGN ; si l'IGN ne répond pas,
    OpenStreetMap, hauteurs estimées), les contours (et les blocs) sont dessinés au sol.
-   Un doigt : déplacer. Deux doigts : zoomer et tourner. Deux doigts glissés vers le haut ou le bas : incliner. */
+   Un doigt : déplacer. Deux doigts : zoomer et tourner. Deux doigts glissés vers le haut ou le bas : incliner.
+   v3.74 : toits en pente à leur vraie hauteur (altitudes du bas et du haut du toit données par l'IGN), couleur des toits
+   (tuiles, ardoises, zinc, béton) et des murs (pierre, brique, bois…) d'après leurs matériaux quand ils sont connus. */
 const V3D_FOV = 0.6435011087932844;
 const V3D_WFS = 'https://data.geopf.fr/wfs/ows?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&OUTPUTFORMAT=application/json&COUNT=5000';
 /* essais dans l'ordre, le premier qui marche est gardé : coordonnées en mètres (EPSG:3857, pas d'ambiguïté
-   sur l'ordre lat/lng), avec puis sans la liste des champs ; puis en degrés ; puis l'autre nom de la couche */
+   sur l'ordre lat/lng), avec puis sans la liste des champs (sans liste : tous les champs) ; puis en degrés ;
+   puis l'autre nom de la couche */
+const V3D_FIELDS = 'hauteur,nombre_d_etages,altitude_minimale_toit,altitude_maximale_toit,materiaux_de_la_toiture,materiaux_des_murs,geometrie';
 const V3D_WFS_TRY = [
-  { t: 'BDTOPO_V3:batiment', m: true, f: '&PROPERTYNAME=hauteur,nombre_d_etages,geometrie' },
+  { t: 'BDTOPO_V3:batiment', m: true, f: '&PROPERTYNAME=' + V3D_FIELDS },
   { t: 'BDTOPO_V3:batiment', m: true, f: '' },
   { t: 'BDTOPO_V3:batiment', m: false, f: '' },
   { t: 'bd_topo:batiment', m: false, f: '' }
@@ -3140,6 +3144,44 @@ function v3dInRing(p, ring) {
 function v3dHex(h, a) {
   const s = String(h || '#888').replace('#', ''), f = s.length === 3 ? s.split('').map(c => c + c).join('') : s;
   return [parseInt(f.slice(0, 2), 16) / 255, parseInt(f.slice(2, 4), 16) / 255, parseInt(f.slice(4, 6), 16) / 255, a == null ? 1 : a];
+}
+/* matériau principal (codes des fichiers fonciers repris par l'IGN : « 10 » = tuiles seules, « 12 » = tuiles et ardoises…) */
+function v3dMat(code) { const s = String(code || '').replace(/[^0-9]/g, ''); for (const c of s) if (c !== '0') return c; return ''; }
+const V3D_WALL = { '1': '#ddd3c0', '2': '#c9ae88', '3': '#d3cec6', '4': '#b3664c', '5': '#ddd7cb', '6': '#9c7854' }, V3D_WALL0 = '#e9e2d5';
+const V3D_ROOF = { '1': '#b4603e', '2': '#59616b', '3': '#8f979e', '4': '#bab6ad' }, V3D_ROOF0 = '#a3705a', V3D_FLAT0 = '#c2bdb3';
+/* plus petit rectangle qui contient le bâtiment (son grand côté donne le sens du faîtage) */
+function v3dRect(P) {
+  const pts = P.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const lo = [], up = [];
+  for (const p of pts) { while (lo.length >= 2 && cr(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); }
+  for (let i = pts.length - 1; i >= 0; i--) { const p = pts[i]; while (up.length >= 2 && cr(up[up.length - 2], up[up.length - 1], p) <= 0) up.pop(); up.push(p); }
+  const H = lo.slice(0, -1).concat(up.slice(0, -1));
+  let best = null;
+  for (let i = 0; i < H.length; i++) {
+    const a = H[i], b = H[(i + 1) % H.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (l < 1e-6) continue;
+    const u = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], v = [-u[1], u[0]];
+    let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;
+    H.forEach(p => { const du = p[0] * u[0] + p[1] * u[1], dv = p[0] * v[0] + p[1] * v[1]; u0 = Math.min(u0, du); u1 = Math.max(u1, du); v0 = Math.min(v0, dv); v1 = Math.max(v1, dv); });
+    const area = (u1 - u0) * (v1 - v0);
+    if (!best || area < best.area) best = { area, u, v, u0, u1, v0, v1 };
+  }
+  if (!best) return null;
+  let { u, v, u0, u1, v0, v1 } = best;
+  if (u1 - u0 < v1 - v0) { const nu = v, nv = [-u[0], -u[1]]; [u0, u1, v0, v1] = [v0, v1, -u1, -u0]; u = nu; v = nv; }
+  const cu = (u0 + u1) / 2, cv = (v0 + v1) / 2;
+  return { u, v, c: [u[0] * cu + v[0] * cv, u[1] * cu + v[1] * cv], L: (u1 - u0) / 2, W: (v1 - v0) / 2, area: best.area };
+}
+/* garde la partie d'un polygone où A·x + B·y + K ≥ 0 */
+function v3dClip(poly, A, B, K) {
+  const out = [], n = poly.length;
+  for (let i = 0; i < n; i++) {
+    const p = poly[i], q = poly[(i + 1) % n], fp = A * p[0] + B * p[1] + K, fq = A * q[0] + B * q[1] + K;
+    if (fp >= 0) out.push(p);
+    if ((fp >= 0) !== (fq >= 0)) { const t = fp / (fp - fq); out.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]); }
+  }
+  return out;
 }
 /* Découpage d'un polygone (avec ses trous) en triangles : algorithme « earcut » (Mapbox, licence ISC), version courte. */
 const v3dEarcut = (() => {
@@ -3384,14 +3426,20 @@ function v3dIGN(txt, b) {
     const g = f && f.geometry, p = (f && f.properties) || {};
     if (!g || !Array.isArray(g.coordinates)) continue;
     const polys = g.type === 'Polygon' ? [g.coordinates] : g.type === 'MultiPolygon' ? g.coordinates : [];
-    let h = parseFloat(p.hauteur);
-    if (!(h > 0)) { const n = parseFloat(p.nombre_d_etages); h = n > 0 ? n * 3 : 0; }
+    const num = (...k) => { for (const x of k) { const v = parseFloat(p[x]); if (isFinite(v)) return v; } return NaN; };
+    const txt = (...k) => { for (const x of k) if (p[x] != null && p[x] !== '') return String(p[x]); return ''; };
+    let h = num('hauteur', 'HAUTEUR');
+    if (!(h > 0)) { const n = num('nombre_d_etages', 'NB_ETAGES'); h = n > 0 ? n * 3 : 0; }
     if (!(h > 0)) h = 4;
+    /* hauteur du toit : du bas (gouttière) au haut (faîtage) */
+    const t0 = num('altitude_minimale_toit', 'z_min_toit', 'Z_MIN_TOIT'), t1 = num('altitude_maximale_toit', 'z_max_toit', 'Z_MAX_TOIT');
+    const roof = isFinite(t0) && isFinite(t1) && t1 - t0 > 0 && t1 - t0 < 40 ? t1 - t0 : 0;
+    const mt = v3dMat(txt('materiaux_de_la_toiture', 'mat_toits', 'MAT_TOITS')), mm = v3dMat(txt('materiaux_des_murs', 'mat_murs', 'MAT_MURS'));
     for (const rings of polys) {
       if (!Array.isArray(rings) || !Array.isArray(rings[0]) || rings[0].length < 4) continue;
       if (!mode) { mode = tryAll(rings[0][0]); if (!mode) throw new Error('crs'); }
       const conv = c => mode === 'm' ? v3dUnmerc(+c[0], +c[1]) : mode === 'xy' ? [+c[1], +c[0]] : [+c[0], +c[1]];
-      out.push({ rings: rings.map(r => r.map(conv)), h: Math.max(2.5, Math.min(250, h)) });
+      out.push({ rings: rings.map(r => r.map(conv)), h: Math.max(2.5, Math.min(250, h)), roof, mt, mm });
     }
   }
   /* des objets mais aucune forme lisible (champ de la forme mal nommé, par exemple) : on essaie autrement */
@@ -3406,10 +3454,19 @@ function v3dOSM(txt) {
     if (!w || w.type !== 'way' || !Array.isArray(w.geometry) || w.geometry.length < 4) return;
     const t = w.tags || {};
     if (!t.building || t.building === 'no') return;
+    const shape = String(t['roof:shape'] || '');
+    let roof = parseFloat(String(t['roof:height'] || '').replace(',', '.'));
+    if (!(roof > 0)) roof = parseFloat(t['roof:levels']) > 0 ? parseFloat(t['roof:levels']) * 2.5 : 0;
+    if (!(roof > 0) && (/^(gabled|hipped|half-hipped|pyramidal|gambrel|mansard|saltbox|side_hipped)$/.test(shape)
+      || (!shape && /^(house|detached|semidetached_house|terrace|bungalow|farm|cabin)$/.test(t.building)))) roof = 3;
+    if (shape === 'flat') roof = 0;
     let h = parseFloat(String(t.height || '').replace(',', '.'));
-    if (!(h > 0)) { const lv = parseFloat(t['building:levels']); if (lv > 0) h = lv * 3 + 1; }
-    if (!(h > 0)) h = V3D_OSM_H[t.building] || 6;
-    out.push({ rings: [w.geometry.map(q => [+q.lat, +q.lon])], h: Math.max(2.5, Math.min(250, h)) });
+    if (h > 0) h = Math.max(2.5, h - roof);
+    else { const lv = parseFloat(t['building:levels']); h = lv > 0 ? lv * 3 : (V3D_OSM_H[t.building] || 6) - (roof ? 1 : 0); }
+    const rm = String(t['roof:material'] || ''), wm = String(t['building:material'] || '');
+    const mt = /tile/.test(rm) ? '1' : /slate/.test(rm) ? '2' : /metal|zinc|copper/.test(rm) ? '3' : /concrete/.test(rm) ? '4' : '';
+    const mm = /stone/.test(wm) ? '1' : /concrete/.test(wm) ? '3' : /brick/.test(wm) ? '4' : /wood|timber/.test(wm) ? '6' : '';
+    out.push({ rings: [w.geometry.map(q => [+q.lat, +q.lon])], h: Math.max(2.5, Math.min(250, h)), roof, mt, mm });
   });
   return out;
 }
@@ -3517,7 +3574,7 @@ function make3D(host, opt) {
   const minZ = opt.minZoom || 9, maxZ = opt.maxZoom || 20;
   let cx = 0, cy = 0, Z = Math.max(minZ, Math.min(maxZ, opt.zoom || 16)), bear = 0, pitch = 55;
   let alive = true, raf = 0, frameNo = 0, cw = 1, ch = 1, C = null, enabled = 0;
-  let style = null, srcK = 0, srcFails = 0, srcLoads = 0, filt = null, bg = [.81, .78, .74], bBase = [.93, .91, .88];
+  let style = null, srcK = 0, srcFails = 0, srcLoads = 0, filt = null, bg = [.81, .78, .74], bLight = 1;
   let rings = [], blocks = [], pal = [], ovFill = null, ovLine = null, labels = [];
   const tiles = new Map();
   let inflight = 0;
@@ -3545,9 +3602,9 @@ function make3D(host, opt) {
       'precision mediump float;varying vec4 vC;void main(){gl_FragColor=vC;}', ['aP', 'aC']);
     PL = prog('attribute vec2 aP;attribute vec2 aO;attribute vec4 aC;uniform mat4 uM;uniform float uW;varying vec4 vC;void main(){vC=aC;gl_Position=uM*vec4(aP+aO*uW,0.0,1.0);}',
       'precision mediump float;varying vec4 vC;void main(){gl_FragColor=vC;}', ['aP', 'aO', 'aC']);
-    PB = prog('attribute vec3 aP;attribute float aS;attribute float aK;uniform mat4 uM;uniform vec3 uB;uniform vec3 uK[13];uniform float uT;varying vec3 vC;'
-      + 'void main(){vec3 c=uB;if(aK>-0.5){c=mix(uB,uK[int(aK+0.5)],uT);}vC=c*aS;gl_Position=uM*vec4(aP,1.0);}',
-      'precision mediump float;varying vec3 vC;void main(){gl_FragColor=vec4(vC,1.0);}', ['aP', 'aS', 'aK']);
+    PB = prog('attribute vec3 aP;attribute vec3 aC;attribute float aS;attribute float aK;attribute float aT;uniform mat4 uM;uniform vec3 uK[13];uniform float uL;varying vec3 vC;'
+      + 'void main(){vec3 c=aC;if(aK>-0.5){c=mix(aC,uK[int(aK+0.5)],aT);}vC=min(c*aS*uL,vec3(1.0));gl_Position=uM*vec4(aP,1.0);}',
+      'precision mediump float;varying vec3 vC;void main(){gl_FragColor=vec4(vC,1.0);}', ['aP', 'aC', 'aS', 'aK', 'aT']);
   } catch (e) {
     wrap.remove();
     return null;
@@ -3566,7 +3623,7 @@ function make3D(host, opt) {
     filt = v3dFilter(style.cls);
     const dark = style.id === 'sombre', photo = /^(satellite|hybride|photoign)$/.test(style.id);
     bg = dark ? [.12, .12, .13] : photo ? [.24, .26, .22] : [.81, .78, .74];
-    bBase = dark ? [.45, .45, .5] : photo ? [.88, .87, .85] : [.95, .93, .9];
+    bLight = dark ? 0.55 : 1;
     wrap.classList.toggle('v3d-dark', dark || photo);
     redraw();
   }
@@ -3861,49 +3918,110 @@ function make3D(host, opt) {
     }
   }
   /* ---- bâtiments ---- */
-  const SUN = [-0.55, -0.83];
+  const SUN = [-0.55, -0.83], SUN3 = (() => { const v = [-0.5, -0.75, 1.1], l = Math.hypot(v[0], v[1], v[2]); return v.map(x => x / l); })();
+  /* un bâtiment -> triangles (T) et traits du haut des murs (Ln) ; chaque point : x, y, z, couleur (r, g, b),
+     lumière, n° de couleur du territoire (-1 : aucun), part de cette couleur */
+  function addBuilding(o, T, Ln) {
+    const R = o.rings.map(r => {
+      const a = r.map(toL);
+      while (a.length > 1 && Math.hypot(a[0][0] - a[a.length - 1][0], a[0][1] - a[a.length - 1][1]) < 0.01) a.pop();
+      return a;
+    }).filter(r => r.length >= 3);
+    if (!R.length) return;
+    const h = o.h;
+    let mx = 0, my = 0;
+    R[0].forEach(p => { mx += p[0]; my += p[1]; });
+    mx /= R[0].length; my /= R[0].length;
+    let k = -1;
+    for (const r of rings) {
+      if (r.k < 0 || mx < r.box[0] || mx > r.box[2] || my < r.box[1] || my > r.box[3]) continue;
+      if (v3dInRing(toLL([mx, my]), r.ring)) { k = r.k; break; }
+    }
+    const area = r => { let s2 = 0; for (let i = 0, j = r.length - 1; i < r.length; j = i++) s2 += (r[j][0] - r[i][0]) * (r[j][1] + r[i][1]); return s2 / 2; };
+    const A0 = Math.abs(area(R[0]));
+    /* toit en pente : petit bâtiment sans cour, ou grand bâtiment presque rectangulaire */
+    let roof = +o.roof || 0, F = null;
+    if (roof >= 0.8 && R.length === 1 && R[0].length <= 60) {
+      const rc = v3dRect(R[0]);
+      if (rc && rc.W >= 1.5 && (A0 < 400 || (A0 < 2500 && A0 / Math.max(1, rc.area) > 0.8))) {
+        roof = Math.min(roof, 1.6 * rc.W, 12);
+        F = { u: rc.u, v: rc.v, c: rc.c, L: rc.L, W: rc.W, hip: rc.L / rc.W < 1.35, r: roof };
+      }
+    }
+    const top = roof >= 0.8 && !F ? h + 0.35 * roof : h;
+    const wc = v3dHex(V3D_WALL[o.mm] || V3D_WALL0), rcol = v3dHex(V3D_ROOF[o.mt] || (F ? V3D_ROOF0 : V3D_FLAT0));
+    const put = (arr, x, y, z, c, s2, t) => arr.push(x, y, z, c[0], c[1], c[2], s2, k, t);
+    const fr = F ? (p => [(p[0] - F.c[0]) * F.u[0] + (p[1] - F.c[1]) * F.u[1], (p[0] - F.c[0]) * F.v[0] + (p[1] - F.c[1]) * F.v[1]]) : null;
+    const back = F ? (q => [F.c[0] + q[0] * F.u[0] + q[1] * F.v[0], F.c[1] + q[0] * F.u[1] + q[1] * F.v[1]]) : null;
+    const zq = q => {
+      let f = 1 - Math.abs(q[1]) / F.W;
+      if (F.hip) f = Math.min(f, (F.L - Math.abs(q[0])) / F.W);
+      return h + F.r * Math.max(0, Math.min(1, f));
+    };
+    /* le toit */
+    if (F) {
+      const D = F.L - F.W, Q = R[0].map(fr), g = F.r / F.W;
+      const parts = F.hip
+        ? [[[[0, 1, 0], [-1, 1, D], [1, 1, D]], [0, g]], [[[0, -1, 0], [-1, -1, D], [1, -1, D]], [0, -g]], [[[1, -1, -D], [1, 1, -D]], [g, 0]], [[[-1, -1, -D], [-1, 1, -D]], [-g, 0]]]
+        : [[[[0, 1, 0]], [0, g]], [[[0, -1, 0]], [0, -g]]];
+      parts.forEach(pt => {
+        let poly = Q;
+        pt[0].forEach(c => { if (poly.length >= 3) poly = v3dClip(poly, c[0], c[1], c[2]); });
+        if (poly.length < 3 || Math.abs(area(poly)) < 0.05) return;
+        const nh = [pt[1][0] * F.u[0] + pt[1][1] * F.v[0], pt[1][0] * F.u[1] + pt[1][1] * F.v[1]], nl = Math.hypot(nh[0], nh[1], 1);
+        const sh = 0.62 + 0.4 * Math.max(0, (nh[0] * SUN3[0] + nh[1] * SUN3[1] + SUN3[2]) / nl);
+        const flat = [];
+        poly.forEach(q => flat.push(q[0], q[1]));
+        const tri = v3dEarcut(flat, null);
+        for (let i = 0; i < tri.length; i++) {
+          const q = [flat[tri[i] * 2], flat[tri[i] * 2 + 1]], p = back(q);
+          put(T, p[0], p[1], zq(q), rcol, sh, 0.2);
+        }
+      });
+    } else {
+      const flat = [], hi = [];
+      R.forEach((r, i) => { if (i) hi.push(flat.length / 2); r.forEach(p => flat.push(p[0], p[1])); });
+      const tri = v3dEarcut(flat, hi), sh = 0.62 + 0.4 * SUN3[2];
+      for (let i = 0; i < tri.length; i++) put(T, flat[tri[i] * 2], flat[tri[i] * 2 + 1], top, rcol, sh, 0.2);
+    }
+    /* les murs : leur haut suit le toit (pignons) */
+    const kinks = F ? (F.hip ? [[0, 1, 0], [1, 0, 0], [1, -1, -(F.L - F.W)], [1, 1, -(F.L - F.W)], [1, 1, F.L - F.W], [1, -1, F.L - F.W]] : [[0, 1, 0]]) : [];
+    R.forEach((r, ri) => {
+      const ar = area(r);
+      /* ar < 0 : sens des aiguilles d'une montre ; la face vue est à l'extérieur du bâtiment (dans la cour pour un trou) */
+      const sg = (ar < 0 ? -1 : 1) * (ri ? -1 : 1);
+      for (let i = 0; i < r.length; i++) {
+        const a = r[i], b = r[(i + 1) % r.length], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy);
+        if (l < 0.05) continue;
+        const nx = sg * dy / l, ny = -sg * dx / l;
+        const s1 = 0.6 + 0.3 * Math.max(0, nx * SUN[0] + ny * SUN[1]), s0 = s1 * 0.8;
+        const ts = [0, 1];
+        if (F) {
+          const qa = fr(a), qb = fr(b);
+          kinks.forEach(c => {
+            const fa = c[0] * qa[0] + c[1] * qa[1] + c[2], fb = c[0] * qb[0] + c[1] * qb[1] + c[2];
+            if ((fa > 0 && fb < 0) || (fa < 0 && fb > 0)) ts.push(fa / (fa - fb));
+          });
+          ts.sort((x, y) => x - y);
+        }
+        for (let j = 0; j + 1 < ts.length; j++) {
+          if (ts[j + 1] - ts[j] < 1e-6) continue;
+          const p = [a[0] + dx * ts[j], a[1] + dy * ts[j]], q = [a[0] + dx * ts[j + 1], a[1] + dy * ts[j + 1]];
+          const zp = F ? zq(fr(p)) : top, zb = F ? zq(fr(q)) : top;
+          put(T, p[0], p[1], 0, wc, s0, 0.55); put(T, q[0], q[1], 0, wc, s0, 0.55); put(T, q[0], q[1], zb, wc, s1, 0.55);
+          put(T, p[0], p[1], 0, wc, s0, 0.55); put(T, q[0], q[1], zb, wc, s1, 0.55); put(T, p[0], p[1], zp, wc, s1, 0.55);
+          put(Ln, p[0], p[1], zp, wc, 0.62, 0.55); put(Ln, q[0], q[1], zb, wc, 0.62, 0.55);
+        }
+      }
+    });
+  }
   function geoFor(c) {
     let g = geos.get(c.key);
     if (g) return g;
     const T = [], Ln = [];
-    c.list.forEach(o => {
-      const R = o.rings.map(r => {
-        const a = r.map(toL);
-        while (a.length > 1 && Math.hypot(a[0][0] - a[a.length - 1][0], a[0][1] - a[a.length - 1][1]) < 0.01) a.pop();
-        return a;
-      }).filter(r => r.length >= 3);
-      if (!R.length) return;
-      const h = o.h;
-      let mx = 0, my = 0;
-      R[0].forEach(p => { mx += p[0]; my += p[1]; });
-      mx /= R[0].length; my /= R[0].length;
-      let k = -1;
-      for (const r of rings) {
-        if (r.k < 0 || mx < r.box[0] || mx > r.box[2] || my < r.box[1] || my > r.box[3]) continue;
-        if (v3dInRing(toLL([mx, my]), r.ring)) { k = r.k; break; }
-      }
-      const flat = [], hi = [];
-      R.forEach((r, i) => { if (i) hi.push(flat.length / 2); r.forEach(p => flat.push(p[0], p[1])); });
-      const tri = v3dEarcut(flat, hi);
-      for (let i = 0; i < tri.length; i++) T.push(flat[tri[i] * 2], flat[tri[i] * 2 + 1], h, 1, k);
-      R.forEach((r, ri) => {
-        let ar = 0;
-        for (let i = 0, j = r.length - 1; i < r.length; j = i++) ar += (r[j][0] - r[i][0]) * (r[j][1] + r[i][1]);
-        /* ar > 0 : sens des aiguilles d'une montre ; la face vue est à l'extérieur du bâtiment (dans la cour pour un trou) */
-        const sg = (ar > 0 ? -1 : 1) * (ri ? -1 : 1);
-        for (let i = 0; i < r.length; i++) {
-          const a = r[i], b = r[(i + 1) % r.length], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy);
-          if (l < 0.05) continue;
-          const nx = sg * dy / l, ny = -sg * dx / l;
-          const s = 0.6 + 0.3 * Math.max(0, nx * SUN[0] + ny * SUN[1]), s0 = s * 0.8;
-          T.push(a[0], a[1], 0, s0, k, b[0], b[1], 0, s0, k, b[0], b[1], h, s, k,
-                 a[0], a[1], 0, s0, k, b[0], b[1], h, s, k, a[0], a[1], h, s, k);
-          Ln.push(a[0], a[1], h, 0.72, k, b[0], b[1], h, 0.72, k);
-        }
-      });
-    });
+    c.list.forEach(o => { try { addBuilding(o, T, Ln); } catch (e) {} });
     const mk = arr => { if (!arr.length) return null; const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(arr), gl.STATIC_DRAW); return b; };
-    g = { tb: mk(T), tn: T.length / 5, lb: mk(Ln), ln: Ln.length / 5 };
+    g = { tb: mk(T), tn: T.length / 9, lb: mk(Ln), ln: Ln.length / 9 };
     geos.set(c.key, g);
     return g;
   }
@@ -3946,17 +4064,18 @@ function make3D(host, opt) {
     gl.disable(gl.BLEND);
     gl.useProgram(PB.p);
     gl.uniformMatrix4fv(PB.u.uM, false, C.M);
-    gl.uniform3fv(PB.u.uB, new Float32Array(bBase));
+    gl.uniform1f(PB.u.uL, bLight);
     const K = new Float32Array(39);
     pal.forEach((p, i) => K.set(p.c.slice(0, 3), i * 3));
     gl.uniform3fv(PB.u.uK, K);
-    gl.uniform1f(PB.u.uT, 0.5);
-    attrs(3);
+    attrs(5);
     const bind = b => {
       gl.bindBuffer(gl.ARRAY_BUFFER, b);
-      gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 20, 0);
-      gl.vertexAttribPointer(1, 1, gl.FLOAT, false, 20, 12);
-      gl.vertexAttribPointer(2, 1, gl.FLOAT, false, 20, 16);
+      gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 36, 0);
+      gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 36, 12);
+      gl.vertexAttribPointer(2, 1, gl.FLOAT, false, 36, 24);
+      gl.vertexAttribPointer(3, 1, gl.FLOAT, false, 36, 28);
+      gl.vertexAttribPointer(4, 1, gl.FLOAT, false, 36, 32);
     };
     gl.enable(gl.POLYGON_OFFSET_FILL);
     gl.polygonOffset(1, 1);
