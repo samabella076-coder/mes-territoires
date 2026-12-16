@@ -3593,7 +3593,7 @@ function make3D(host, opt) {
     for (let i = 0; i < n; i++) { const info = gl.getActiveUniform(p, i); u[info.name.replace(/\[0\]$/, '')] = gl.getUniformLocation(p, info.name); }
     return { p, u, n: attrs.length };
   }
-  let PG, PC, PL, PB;
+  let PG, PC, PL, PB, PR;
   try {
     PG = prog('attribute vec2 aP;attribute vec2 aT;uniform mat4 uM;varying vec2 vT;void main(){vT=aT;gl_Position=uM*vec4(aP,0.0,1.0);}',
       'precision mediump float;uniform sampler2D uS;uniform mat3 uC[5];uniform vec3 uD[5];uniform int uN;uniform float uA;varying vec2 vT;'
@@ -3605,20 +3605,28 @@ function make3D(host, opt) {
     PB = prog('attribute vec3 aP;attribute vec3 aC;attribute float aS;attribute float aK;attribute float aT;uniform mat4 uM;uniform vec3 uK[13];uniform float uL;varying vec3 vC;'
       + 'void main(){vec3 c=aC;if(aK>-0.5){c=mix(aC,uK[int(aK+0.5)],aT);}vC=min(c*aS*uL,vec3(1.0));gl_Position=uM*vec4(aP,1.0);}',
       'precision mediump float;varying vec3 vC;void main(){gl_FragColor=vec4(vC,1.0);}', ['aP', 'aC', 'aS', 'aK', 'aT']);
+    PR = prog('attribute vec3 aP;attribute vec2 aT;uniform mat4 uM;varying vec2 vT;void main(){vT=aT;gl_Position=uM*vec4(aP,1.0);}',
+      'precision mediump float;uniform sampler2D uS;varying vec2 vT;void main(){gl_FragColor=vec4(texture2D(uS,vT).rgb,1.0);}', ['aP', 'aT']);
   } catch (e) {
     wrap.remove();
     return null;
   }
   const aniso = gl.getExtension('EXT_texture_filter_anisotropic') || gl.getExtension('WEBKIT_EXT_texture_filter_anisotropic');
   const groundBuf = gl.createBuffer();
+  const roofBuf = gl.createBuffer();
   function attrs(n) {
     for (let i = enabled; i < n; i++) gl.enableVertexAttribArray(i);
     for (let i = n; i < enabled; i++) gl.disableVertexAttribArray(i);
     enabled = n;
   }
   /* ---- fond ---- */
-  function setBase(st) {
-    style = { id: st.id || '', cls: st.cls || '', src: (st.src || []).filter(s => s && s.url), labels: (st.labels || []).map(u => typeof u === 'string' ? { url: u, max: 19 } : u) };
+  function setBase() {
+    /* v3.76 : en 3D le sol est toujours la photo aérienne réelle (IGN, sinon satellite),
+       pas le plan dessiné. Les toits reçoivent cette même photo. */
+    const PHOTO = 'https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&STYLE=normal&TILEMATRIXSET=PM&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}&LAYER=ORTHOIMAGERY.ORTHOPHOTOS&FORMAT=image/jpeg';
+    const SAT = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
+    const st = { id: 'photoign', cls: '', src: [{ url: PHOTO, max: 19, attr: '© IGN' }, { url: SAT, max: 19, attr: '© Esri' }], labels: [] };
+    style = { id: st.id, cls: '', src: st.src, labels: [] };
     srcK = 0; srcFails = 0; srcLoads = 0;
     filt = v3dFilter(style.cls);
     const dark = style.id === 'sombre', photo = /^(satellite|hybride|photoign)$/.test(style.id);
@@ -3939,51 +3947,18 @@ function make3D(host, opt) {
     }
     const area = r => { let s2 = 0; for (let i = 0, j = r.length - 1; i < r.length; j = i++) s2 += (r[j][0] - r[i][0]) * (r[j][1] + r[i][1]); return s2 / 2; };
     const A0 = Math.abs(area(R[0]));
-    /* toit en pente : petit bâtiment sans cour, ou grand bâtiment presque rectangulaire */
-    let roof = +o.roof || 0, F = null;
-    if (roof >= 0.8 && R.length === 1 && R[0].length <= 60) {
-      const rc = v3dRect(R[0]);
-      if (rc && rc.W >= 1.5 && (A0 < 400 || (A0 < 2500 && A0 / Math.max(1, rc.area) > 0.8))) {
-        roof = Math.min(roof, 1.6 * rc.W, 12);
-        F = { u: rc.u, v: rc.v, c: rc.c, L: rc.L, W: rc.W, hip: rc.L / rc.W < 1.35, r: roof };
-      }
-    }
-    const top = roof >= 0.8 && !F ? h + 0.35 * roof : h;
-    const wc = v3dHex(V3D_WALL[o.mm] || V3D_WALL0), rcol = v3dHex(V3D_ROOF[o.mt] || (F ? V3D_ROOF0 : V3D_FLAT0));
+    const top = h;
+    const wc = v3dHex(V3D_WALL[o.mm] || V3D_WALL0);
     const put = (arr, x, y, z, c, s2, t) => arr.push(x, y, z, c[0], c[1], c[2], s2, k, t);
-    const fr = F ? (p => [(p[0] - F.c[0]) * F.u[0] + (p[1] - F.c[1]) * F.u[1], (p[0] - F.c[0]) * F.v[0] + (p[1] - F.c[1]) * F.v[1]]) : null;
-    const back = F ? (q => [F.c[0] + q[0] * F.u[0] + q[1] * F.v[0], F.c[1] + q[0] * F.u[1] + q[1] * F.v[1]]) : null;
-    const zq = q => {
-      let f = 1 - Math.abs(q[1]) / F.W;
-      if (F.hip) f = Math.min(f, (F.L - Math.abs(q[0])) / F.W);
-      return h + F.r * Math.max(0, Math.min(1, f));
-    };
-    /* le toit */
-    if (F) {
-      const D = F.L - F.W, Q = R[0].map(fr), g = F.r / F.W;
-      const parts = F.hip
-        ? [[[[0, 1, 0], [-1, 1, D], [1, 1, D]], [0, g]], [[[0, -1, 0], [-1, -1, D], [1, -1, D]], [0, -g]], [[[1, -1, -D], [1, 1, -D]], [g, 0]], [[[-1, -1, -D], [-1, 1, -D]], [-g, 0]]]
-        : [[[[0, 1, 0]], [0, g]], [[[0, -1, 0]], [0, -g]]];
-      parts.forEach(pt => {
-        let poly = Q;
-        pt[0].forEach(c => { if (poly.length >= 3) poly = v3dClip(poly, c[0], c[1], c[2]); });
-        if (poly.length < 3 || Math.abs(area(poly)) < 0.05) return;
-        const nh = [pt[1][0] * F.u[0] + pt[1][1] * F.v[0], pt[1][0] * F.u[1] + pt[1][1] * F.v[1]], nl = Math.hypot(nh[0], nh[1], 1);
-        const sh = 0.62 + 0.4 * Math.max(0, (nh[0] * SUN3[0] + nh[1] * SUN3[1] + SUN3[2]) / nl);
-        const flat = [];
-        poly.forEach(q => flat.push(q[0], q[1]));
-        const tri = v3dEarcut(flat, null);
-        for (let i = 0; i < tri.length; i++) {
-          const q = [flat[tri[i] * 2], flat[tri[i] * 2 + 1]], p = back(q);
-          put(T, p[0], p[1], zq(q), rcol, sh, 0.2);
-        }
-      });
-    } else {
-      const flat = [], hi = [];
+    /* le toit en couleur unie est remplacé par la photo aérienne (dessinée ensuite).
+       Un fond sombre juste en dessous, au cas où la photo n'est pas encore arrivée. */
+    {
+      const flat = [], hi = [], under = v3dHex('#6e675f');
       R.forEach((r, i) => { if (i) hi.push(flat.length / 2); r.forEach(p => flat.push(p[0], p[1])); });
-      const tri = v3dEarcut(flat, hi), sh = 0.62 + 0.4 * SUN3[2];
-      for (let i = 0; i < tri.length; i++) put(T, flat[tri[i] * 2], flat[tri[i] * 2 + 1], top, rcol, sh, 0.2);
+      const tri = v3dEarcut(flat, hi);
+      for (let i = 0; i < tri.length; i++) put(T, flat[tri[i] * 2], flat[tri[i] * 2 + 1], Math.max(0, h - 0.4), under, 1, 0);
     }
+    const F = null;
     /* les murs : leur haut suit le toit (pignons) */
     const kinks = F ? (F.hip ? [[0, 1, 0], [1, 0, 0], [1, -1, -(F.L - F.W)], [1, 1, -(F.L - F.W)], [1, 1, F.L - F.W], [1, -1, F.L - F.W]] : [[0, 1, 0]]) : [];
     R.forEach((r, ri) => {
@@ -4054,7 +4029,7 @@ function make3D(host, opt) {
       else if (c.state === 'fail') fail++;
       else { ok++; if (c.src === 'OSM') osm++; cellsDrawn.push(c); }
     });
-    cellNote = wait ? 'Bâtiments : chargement…' : (fail && !ok) ? 'Bâtiments indisponibles (pas de réseau ?)' : ok ? 'Bâtiments : ' + (osm ? '© OpenStreetMap' : 'IGN BD TOPO') : '';
+    cellNote = wait ? 'Bâtiments : chargement…' : (fail && !ok) ? 'Bâtiments indisponibles (pas de réseau ?)' : ok ? 'Photo réelle · ' + (osm ? 'maisons OpenStreetMap' : 'maisons IGN') : '';
   }
   function drawBuildings() {
     if (!cellsDrawn.length) return;
@@ -4083,6 +4058,62 @@ function make3D(host, opt) {
     G.forEach(g => { if (g.tb) { bind(g.tb); gl.drawArrays(gl.TRIANGLES, 0, g.tn); } });
     gl.disable(gl.POLYGON_OFFSET_FILL);
     G.forEach(g => { if (g.lb) { bind(g.lb); gl.drawArrays(gl.LINES, 0, g.ln); } });
+  }
+  /* toits : la photo aérienne réelle, posée à la hauteur de chaque maison */
+  function drawPhotoRoofs() {
+    const src = curSrc();
+    if (!PR || !src || !cellsDrawn.length) return;
+    const z = Math.max(17, Math.min(src.max || 19, Math.round(Z)));
+    const groups = new Map();
+    cellsDrawn.forEach(c => c.list.forEach(o => {
+      const rings = o.rings;
+      if (!rings || !rings[0] || rings[0].length < 3) return;
+      let la = 0, ln = 0;
+      rings[0].forEach(q => { la += q[0]; ln += q[1]; });
+      la /= rings[0].length; ln /= rings[0].length;
+      const tx = Math.floor(v3dTX(ln, z)), ty = Math.floor(v3dTY(la, z));
+      const info = texFor(src, { z, x: tx, y: ty }, true);
+      if (!info) return;
+      const key = tx + '/' + ty + '/' + z;
+      let g = groups.get(key);
+      if (!g) { g = { tex: info.tex, u0: info.u0, v0: info.v0, du: info.u1 - info.u0, dv: info.v1 - info.v0, tris: [] }; groups.set(key, g); }
+      const pts = [], hi = [];
+      rings.forEach((ring, i) => {
+        const r = ring.slice();
+        while (r.length > 3 && Math.abs(r[0][0] - r[r.length - 1][0]) < 1e-8 && Math.abs(r[0][1] - r[r.length - 1][1]) < 1e-8) r.pop();
+        if (r.length < 3) return;
+        if (i) hi.push(pts.length / 5);
+        r.forEach(q => {
+          const p = toL(q);
+          const uu = v3dTX(q[1], z) - tx, vv = v3dTY(q[0], z) - ty;
+          pts.push(p[0], p[1], o.h + 0.15, g.u0 + uu * g.du, g.v0 + vv * g.dv);
+        });
+      });
+      if (pts.length < 15) return;
+      const flat = [];
+      for (let i = 0; i < pts.length; i += 5) flat.push(pts[i], pts[i + 1]);
+      let tri;
+      try { tri = v3dEarcut(flat, hi.length ? hi : null); } catch (e) { return; }
+      if (!tri) return;
+      for (let i = 0; i < tri.length; i++) g.tris.push.apply(g.tris, pts.slice(tri[i] * 5, tri[i] * 5 + 5));
+    }));
+    gl.enable(gl.DEPTH_TEST);
+    gl.depthMask(true);
+    gl.disable(gl.BLEND);
+    gl.useProgram(PR.p);
+    gl.uniformMatrix4fv(PR.u.uM, false, C.M);
+    gl.uniform1i(PR.u.uS, 0);
+    gl.activeTexture(gl.TEXTURE0);
+    attrs(2);
+    groups.forEach(g => {
+      if (g.tris.length < 15) return;
+      gl.bindTexture(gl.TEXTURE_2D, g.tex);
+      gl.bindBuffer(gl.ARRAY_BUFFER, roofBuf);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(g.tris), gl.DYNAMIC_DRAW);
+      gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 20, 0);
+      gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 20, 12);
+      gl.drawArrays(gl.TRIANGLES, 0, g.tris.length / 5);
+    });
   }
   /* ---- numéros (carte générale) ---- */
   function placeLabels() {
@@ -4114,6 +4145,7 @@ function make3D(host, opt) {
     drawOverlay();
     wantCells();
     drawBuildings();
+    drawPhotoRoofs();
     placeLabels();
     note();
     evict();
