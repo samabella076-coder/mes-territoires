@@ -234,46 +234,99 @@ function deviceId() {
 }
 const ASK = 'kabrouenprocl26';
 function boxOf(device) { return ASK + String(device || '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 12); }
-async function ntfySend(topic, obj) {
-  const url = 'https://ntfy.sh/' + topic;
-  const body = JSON.stringify(obj);
-  if (window.Territoires && Territoires.netPost) {
-    const res = String(Territoires.netPost(url, body, 'Demande') || '');
-    if (res.indexOf('err') === 0) throw new Error(res);
-    return;
-  }
-  const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain', 'Title': 'Demande' }, body });
-  if (!res.ok) throw new Error('send');
+/* v3.80 / v40 — Relais, à partir de ta version (ntfy.sh + ntfy.envs.net) :
+   - quatre serveurs : ntfy.sh, puis trois serveurs ntfy de la communauté (Allemagne, France) où personne ne peut
+     réserver un canal (pas de comptes) ;
+   - sur ntfy.sh, « kabrouenprocl26 » est réservé par quelqu'un (refus 403) : les demandes y passent par un autre canal,
+     que Territoires écoute même appli fermée, et une copie part sur le 1er serveur de la communauté qui répond
+     (Territoires ne garde qu'une fois la même demande) ;
+   - territoires et plans : ntfy.sh d'abord (le téléphone l'écoute en direct), sinon les autres serveurs ;
+   - serveur saturé un moment : nouvel essai après 5 puis 15 s ; messages déjà reçus pas retéléchargés. */
+const RELAYS = ['https://ntfy.sh/', 'https://ntfy.envs.net/', 'https://ntfy.tedomum.fr/', 'https://ntfy.hostux.net/'];
+const ASK_NTFY = 'kqkzsvxj5ya2gt7';
+const relayNet = m => /UnknownHost|ConnectException|NoRouteToHost|SocketException|SSL|Failed to fetch|Load failed|NetworkError|^err:0$/i.test(m);
+const relayBusy = m => /err:(429|5\d\d)|Timeout/i.test(m);
+/* où écrire et où lire : pour les demandes, ntfy.sh (canal qui marche) et les serveurs de la communauté ; sinon partout */
+function relayGroups(topic) {
+  if (topic === ASK) return [[[RELAYS[0], ASK_NTFY]], RELAYS.slice(1).map(b => [b, ASK])];
+  return [RELAYS.map(b => [b, topic])];
 }
-async function ntfyRead(topic) {
-  const url = 'https://ntfy.sh/' + topic + '/json?poll=1&since=all';
-  let text = '';
-  if (window.Territoires && Territoires.netGet) {
-    text = String(Territoires.netGet(url) || '');
-    if (text.indexOf('err:') === 0) throw new Error(text);
-  } else {
-    const res = await fetch(url);
-    if (!res.ok) throw new Error('read');
-    text = await res.text();
-  }
-  const out = [];
-  for (const line of text.split('\n')) {
-    if (!line.trim()) continue;
-    let o;
-    try { o = JSON.parse(line); } catch (e) { continue; }
-    if (!o || o.event !== 'message') continue;
-    let data = null;
-    try { data = JSON.parse(o.message); } catch (e) {}
-    if ((!data || !data.t) && o.attachment && o.attachment.url) {
-      try {
-        let raw = '';
-        if (window.Territoires && Territoires.netGet) raw = String(Territoires.netGet(o.attachment.url) || '');
-        else raw = await (await fetch(o.attachment.url)).text();
-        if (raw.indexOf('err:') !== 0) data = JSON.parse(raw);
-      } catch (e) {}
+async function relayPost(base, topic, body, title) {
+  const url = base + topic;
+  try {
+    if (window.Territoires && Territoires.netPost) {
+      const res = String(Territoires.netPost(url, body, title) || '');
+      return res.indexOf('err') === 0 ? res : '';
     }
-    if (data && data.t) out.push({ id: o.id, data });
+    const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain', 'Title': title }, body });
+    return res.ok ? '' : 'err:' + res.status;
+  } catch (e) { return (e && e.message) ? e.message : 'err:0'; }
+}
+async function ntfySend(topic, obj) {
+  const body = JSON.stringify(obj);
+  const title = obj.t === 'ask' ? 'Demande' : 'Territoire';
+  const errs = [];
+  let sent = false;
+  for (let pass = 0; pass < 3 && !sent; pass++) {
+    if (pass) await new Promise(ok => setTimeout(ok, pass === 1 ? 5000 : 15000));
+    let busy = false;
+    for (const group of relayGroups(topic)) {
+      for (const [base, t] of group) {
+        const err = await relayPost(base, t, body, title);
+        if (!err) { sent = true; break; }
+        errs.push(err);
+        if (relayBusy(err)) busy = true;
+      }
+    }
+    if (!busy) break;
   }
+  if (sent) return;
+  const pick = re => errs.find(m => re.test(m));
+  throw new Error(pick(/err:429/) || (errs.length && errs.every(relayNet) ? errs[0] : '') || pick(/err:403/) || errs[errs.length - 1] || 'err:0');
+}
+async function ntfyRead(topic, skip) {
+  const out = [];
+  const seen = new Set();
+  let ok = false, last = 'err:0';
+  for (const [base, t] of [].concat(...relayGroups(topic))) {
+    const url = base + t + '/json?poll=1&since=all';
+    let text = '';
+    try {
+      if (window.Territoires && Territoires.netGet) {
+        text = String(Territoires.netGet(url) || '');
+        if (text.indexOf('err:') === 0) { last = text; continue; }
+      } else {
+        const res = await fetch(url);
+        if (!res.ok) { last = 'err:' + res.status; continue; }
+        text = await res.text();
+      }
+    } catch (e) { last = (e && e.message) ? e.message : 'err'; continue; }
+    ok = true;
+    for (const line of text.split('\n')) {
+      if (!line.trim()) continue;
+      let o;
+      try { o = JSON.parse(line); } catch (e) { continue; }
+      if (!o || o.event !== 'message') continue;
+      if (skip && skip.has(o.id)) continue;
+      let data = null;
+      try { data = JSON.parse(o.message); } catch (e) {}
+      if ((!data || !data.t) && o.attachment && o.attachment.url) {
+        try {
+          let raw = '';
+          if (window.Territoires && Territoires.netGet) raw = String(Territoires.netGet(o.attachment.url) || '');
+          else raw = await (await fetch(o.attachment.url)).text();
+          if (raw.indexOf('err:') !== 0) data = JSON.parse(raw);
+        } catch (e) {}
+      }
+      if (data && data.t) {
+        const key = data.id || o.id;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        out.push({ id: o.id, data });
+      }
+    }
+  }
+  if (!ok) throw new Error(last);
   return out;
 }
 function ingestGift(o) {
@@ -2612,15 +2665,23 @@ async function detectPlanPolygon(src) {
 /* v29 — Blocs sur le plan. Ce sont les blocs de la carte : le contour du territoire, lu sur l'image du plan,
    est posé sur le contour de la carte (une transformation affine, calculée une fois par plan et gardée).
    Un trait tracé sur le plan devient le même trait sur la carte, et les blocs de la carte se dessinent sur le plan. */
-function planFitRing(shape, ring) {
+/* v36 — même calage que l'appli Territoires v3.77 : le plan livré garde ses proportions (page A4) et se pose sans
+   déformation, seulement agrandi et déplacé dans son sens ; les blocs du plan tombent au bon endroit de la carte. */
+function planFitRing(shape, ring, qWant) {
   if (!shape || !Array.isArray(shape.pts) || shape.pts.length < 6 || !Array.isArray(ring) || ring.length < 3) return null;
   const W = shape.w || 1, H = shape.h || 1;
+  /* v3.77 — Plan livré (page A4 mise à 924 × 1358 : la carte y est étirée en hauteur de 3,9 %), carte nord en haut
+     tournée d'un quart de tour : on lui rend ses vraies proportions et on le pose sans le déformer, seulement
+     agrandi et déplacé dans son sens (Le Vaudreuil n°1 : le plan déformé de 10 % mettait les blocs à 90 m). */
+  const KAP = W >= 900 && W <= 950 && H / W > 1.44 && H / W < 1.48 ? (H / W) / Math.SQRT2 : 1;
+  const RIGID = KAP !== 1, ISO = 111320 / 110540;
+  let curQ = 0;
   let la = 0, ln = 0;
   ring.forEach(p => { la += +p[0]; ln += +p[1]; });
   const o = [la / ring.length, ln / ring.length];
   const cos = Math.cos(o[0] * Math.PI / 180);
   const M = ring.map(p => [(+p[1] - o[1]) * 111320 * cos, (+p[0] - o[0]) * 110540]);
-  const P = shape.pts.map(p => [+p[0] * W, -(+p[1]) * H]);
+  const P = shape.pts.map(p => [+p[0] * W * KAP, -(+p[1]) * H]);
   function area(R) {
     let a = 0;
     for (let i = 0; i < R.length; i++) { const p = R[i], q = R[(i + 1) % R.length]; a += p[0] * q[1] - q[0] * p[1]; }
@@ -2659,8 +2720,29 @@ function planFitRing(shape, ring) {
     return best;
   }
   const ap = (A, p) => [A[0] * p[0] + A[1] * p[1] + A[2], A[3] * p[0] + A[4] * p[1] + A[5]];
+  /* plan livré : même échelle dans les deux sens (repère où un mètre vers le nord vaut un mètre vers l'est),
+     sens fixé au quart de tour ; on ne cherche que la taille et la place */
+  function solveRigid(src, dst) {
+    const n = src.length;
+    if (n < 2) return null;
+    const c = Math.round(Math.cos(curQ * Math.PI / 2)), si = Math.round(Math.sin(curQ * Math.PI / 2));
+    let mu = 0, mv = 0, mX = 0, mY = 0;
+    const R = src.map(p => [c * p[0] - si * p[1], si * p[0] + c * p[1]]);
+    for (let k = 0; k < n; k++) { mu += R[k][0]; mv += R[k][1]; mX += dst[k][0]; mY += dst[k][1] * ISO; }
+    mu /= n; mv /= n; mX /= n; mY /= n;
+    let num = 0, den = 0;
+    for (let k = 0; k < n; k++) {
+      const u = R[k][0] - mu, v = R[k][1] - mv;
+      num += u * (dst[k][0] - mX) + v * (dst[k][1] * ISO - mY); den += u * u + v * v;
+    }
+    const sc = den > 1e-9 ? num / den : 0;
+    if (!(sc > 0) || !isFinite(sc)) return null;
+    const tx = mX - sc * mu, ty = mY - sc * mv;
+    return [sc * c, -sc * si, tx, sc * si / ISO, sc * c / ISO, ty / ISO];
+  }
+  function solve(src, dst) { return RIGID ? solveRigid(src, dst) : solveAff(src, dst); }
   /* moindres carrés : la transformation qui envoie chaque point du plan sur son point de la carte */
-  function solve(src, dst) {
+  function solveAff(src, dst) {
     let sxx = 0, sxy = 0, syy = 0, sx = 0, sy = 0;
     const n = src.length, bx = [0, 0, 0], by = [0, 0, 0];
     for (let k = 0; k < n; k++) {
@@ -2690,7 +2772,9 @@ function planFitRing(shape, ring) {
   let best = null;
   /* le plan peut être dans les quatre sens ; jamais retourné comme dans un miroir */
   for (let q = 0; q < 4; q++) {
+    if (qWant != null && q !== qWant) continue;
     const th = q * Math.PI / 2, s = Math.sqrt(aM / aP), c = Math.cos(th) * s, si = Math.sin(th) * s;
+    curQ = q;
     let A = [c, -si, 0, si, c, 0];
     const z = ap(A, cP);
     A[2] = cM[0] - z[0]; A[5] = cM[1] - z[1];
@@ -2724,9 +2808,53 @@ function planFitRing(shape, ring) {
     if (det > 0 && sx / sy < 1.8 && sy / sx < 1.8 && skew < 0.35 && (!best || e < best.e)) best = { A, e, q };
   }
   /* le contour du plan doit vraiment suivre celui de la carte */
+  /* v3.72 : sens connu et contour ajusté sur la carte (il s'écarte du dessin du plan par endroits) : on recale sur les
+     parties du bord qui se correspondent, en mettant de côté les écarts ; toujours sans déformer le plan */
+  /* v3.77 : plan livré posé sans déformation : on le recale toujours sur les parties du bord qui se correspondent */
+  if (best && qWant != null && (RIGID || best.e > 10 || best.e / size > 0.02)) {
+    let A = best.A;
+    curQ = best.q;
+    for (let it = 0; it < 25; it++) {
+      const PA = P.map(p => ap(A, p)), src = [], dst = [], ds = [];
+      SP.forEach(p => { const h = nearest(ap(A, p), M); src.push(p); dst.push([h.x, h.y]); ds.push(h.d); });
+      SM.forEach(m => {
+        const h = nearest(m, PA);
+        const a = P[h.i], b = P[(h.i + 1) % P.length];
+        src.push([a[0] + (b[0] - a[0]) * h.t, a[1] + (b[1] - a[1]) * h.t]); dst.push(m); ds.push(h.d);
+      });
+      const thr = Math.max(4, 2 * ds.slice().sort((x, y) => x - y)[ds.length >> 1]);
+      const S2 = [], D2 = [];
+      ds.forEach((d, i) => { if (d <= thr) { S2.push(src[i]); D2.push(dst[i]); } });
+      const A2 = S2.length >= 12 ? solve(S2, D2) : null;
+      if (!A2 || !(A2[0] * A2[4] - A2[1] * A2[3] > 0)) break;
+      const sx = Math.hypot(A2[0], A2[3]), sy = Math.hypot(A2[1], A2[4]), sk = Math.abs(A2[0] * A2[1] + A2[3] * A2[4]) / (sx * sy);
+      if (sx / sy > 1.8 || sy / sx > 1.8 || sk > 0.35) break;
+      A = A2;
+    }
+    const PA = P.map(p => ap(A, p)), ds = [];
+    SP.forEach(p => ds.push(nearest(ap(A, p), M).d));
+    SM.forEach(m => ds.push(nearest(m, PA).d));
+    const thr = Math.max(4, 2 * ds.slice().sort((x, y) => x - y)[ds.length >> 1]), inl = ds.filter(d => d <= thr);
+    const eIn = inl.reduce((x, y) => x + y, 0) / inl.length, eAll = ds.reduce((x, y) => x + y, 0) / ds.length;
+    /* v3.75 : pour un grand territoire, l'écart permis grandit un peu avec sa taille (Caudebec n°2 : 8,1 m sur 1,3 km) */
+    /* v3.77 : sans déformation, le plan ne peut plus se tordre pour coller à un contour retouché : les écarts qui
+       restent viennent des retouches ; on les accepte un peu plus grands (Bois-Guillaume n°2 : 14 m sur 1,4 km) */
+    const okIn = RIGID ? eIn <= Math.max(15, size * 0.012) && eAll <= Math.max(40, size * 0.03) : eIn <= Math.max(8, size * 0.007) && eAll <= 40;
+    if (inl.length >= ds.length * 0.5 && okIn && eIn / size <= (RIGID ? 0.03 : 0.02)) {
+      return { A: [A[0] * KAP, A[1], A[2], A[3] * KAP, A[4], A[5]].map(x => +x.toFixed(9)), o, k: cos, W, H, err: +eIn.toFixed(2), rel: +(eIn / size).toFixed(4), mpp: Math.sqrt(Math.abs(A[0] * A[4] - A[1] * A[3]) * KAP), q: best.q, part: +(inl.length / ds.length).toFixed(2) };
+    }
+    return null;
+  }
   if (!best || best.e > 10 || best.e / size > 0.02) return null;
   const A = best.A;
-  return { A: A.map(x => +x.toFixed(9)), o, k: cos, W, H, err: +best.e.toFixed(2), rel: +(best.e / size).toFixed(4), mpp: Math.sqrt(Math.abs(A[0] * A[4] - A[1] * A[3])), q: best.q };
+  return { A: [A[0] * KAP, A[1], A[2], A[3] * KAP, A[4], A[5]].map(x => +x.toFixed(9)), o, k: cos, W, H, err: +best.e.toFixed(2), rel: +(best.e / size).toFixed(4), mpp: Math.sqrt(Math.abs(A[0] * A[4] - A[1] * A[3]) * KAP), q: best.q };
+}
+/* v36 — Sens du plan inconnu ici (l'appli Territoires le connaît) : on garde le sens qui se détache nettement, calé
+   sur les parties du bord qui se correspondent ; sinon, le calage serré dans n'importe quel sens (comme avant). */
+function planFitCascade(shape, ring) {
+  const c = [0, 1, 2, 3].map(q => { try { return planFitRing(shape, ring, q); } catch (e) { return null; } }).filter(Boolean).sort((x, y) => x.err - y.err);
+  if (c.length === 1 || (c.length > 1 && c[0].err * 1.5 <= c[1].err)) return c[0];
+  return planFitRing(shape, ring, null);
 }
 /* point du plan (0..1) -> [lat, lng] */
 function planLL(F, nx, ny) {
@@ -2895,7 +3023,7 @@ function makePlanView(box, stage, F) {
 }
 /* v29 — l'outil des blocs sur le plan de Mes territoires (mêmes blocs que la carte) */
 let planTool = null, planPV = null, planSrc = null, planBusy = null, planWhy = '', planBound = false;
-const PLAN_FIT_KEY = 'procl-plans-cales';
+const PLAN_FIT_KEY = 'procl-plans-cales-36';
 function planOn() { const b = document.getElementById('planBox'); return !!b && b.classList.contains('on'); }
 function planSay(msg) {
   const el = document.getElementById('toast');
@@ -2918,7 +3046,7 @@ async function planFitFor(t, src, ring) {
   if (hit && hit.s === sig) return hit.F || null;
   let shape = null, F = null;
   try { shape = await detectPlanPolygon(src); } catch (e) { shape = null; }
-  try { F = shape ? planFitRing(shape, ring) : null; } catch (e) { F = null; }
+  try { F = shape ? planFitCascade(shape, ring) : null; } catch (e) { F = null; }
   const all = planFits();
   all[key] = { s: sig, F };
   try { localStorage.setItem(PLAN_FIT_KEY, JSON.stringify(all)); } catch (e) {}
@@ -4469,7 +4597,18 @@ document.getElementById('ask').onclick = () => {
   if (saved && !document.getElementById('who').value) document.getElementById('who').value = saved;
   show('askScreen');
 };
+function askWhy(e) {
+  const m = String((e && e.message) || e || '');
+  if (/err:429/.test(m)) return 'Les serveurs des demandes reçoivent trop d’envois de ta connexion. Réessaie dans quelques minutes, ou en 4G.';
+  if (/err:403/.test(m)) return 'La demande ne passe sur aucun serveur. Préviens le responsable des territoires.';
+  if (/UnknownHost|ConnectException|NoRouteToHost|SocketException|SSL|Failed to fetch|Load failed|NetworkError|^err:0$/i.test(m)) return 'Pas d’internet sur le téléphone. Vérifie le Wi-Fi ou la 4G, puis réessaie.';
+  if (/Timeout/i.test(m)) return 'Internet trop lent : la demande n’est pas partie. Réessaie.';
+  const c = (m.match(/err:(\d{3})/) || [])[1];
+  return 'La demande n’est pas partie' + (c ? ' (erreur ' + c + ' du serveur)' : '') + '. Réessaie.';
+}
+let askBusy = false;
 document.getElementById('send').onclick = async () => {
+  if (askBusy) return;
   const who = document.getElementById('who').value.trim();
   const when = document.getElementById('when').value;
   const where = document.getElementById('where').value.trim();
@@ -4477,12 +4616,19 @@ document.getElementById('send').onclick = async () => {
   if (!who) { toast('Indique ton nom.'); return; }
   const how = Math.min(20, Math.max(1, parseInt(document.getElementById('howmany').value, 10) || 1));
   localStorage.setItem('who-name', who);
+  const msg = { t: 'ask', id: deviceId() + '-' + Date.now(), device: deviceId(), name: who, date: when, place: where, note: why, count: how };
+  const btn = document.getElementById('send');
+  askBusy = true;
+  btn.disabled = true;
   try {
-    await ntfySend(ASK, { t: 'ask', id: deviceId() + '-' + Date.now(), device: deviceId(), name: who, date: when, place: where, note: why, count: how });
+    await ntfySend(ASK, msg);
     toast('Demande envoyée. Elle arrive sur Territoires.');
     show('home');
   } catch (e) {
-    toast('La demande n’est pas partie. Réessaie.');
+    toast(askWhy(e));
+  } finally {
+    askBusy = false;
+    btn.disabled = false;
   }
 };
 load();
@@ -4492,11 +4638,17 @@ const alone = window.navigator.standalone === true || window.matchMedia('(displa
 if (apple && !alone) document.getElementById('iphone').hidden = false;
 async function pullGifts() {
   try {
-    const msgs = await ntfyRead(boxOf(deviceId()));
+    const seen = new Set(JSON.parse(localStorage.getItem('sync-seen') || '[]'));
+    const msgs = await ntfyRead(boxOf(deviceId()), seen);
     for (const m of msgs) ingestGift({ event: 'message', id: m.id, message: JSON.stringify(m.data) });
   } catch (e) {}
 }
-if (window.Territoires && typeof Territoires.watch === 'function') Territoires.watch('gifts', deviceId());
+if (window.Territoires && typeof Territoires.watch === 'function') {
+  Territoires.watch('gifts', deviceId());
+  /* v40 : le Java n'écoute que ntfy.sh ; les autres serveurs sont lus toutes les 2 minutes */
+  setInterval(pullGifts, 120000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) pullGifts(); });
+}
 else {
   pullGifts();
   setInterval(pullGifts, 20000);
