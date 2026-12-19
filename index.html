@@ -4866,7 +4866,7 @@ function pgGo(id) {
   if (want < pgDepth()) { history.go(want - pgDepth()); return; }
   try { for (let d = pgDepth() + 1; d <= want; d++) history.pushState({ pg: d }, ''); } catch (e) {}
   show(id);
-  if (id === 'pgMeet') { pgRender(); window.scrollTo(0, 0); }
+  if (id === 'pgMeet') { pgDay = ''; pgRender(); window.scrollTo(0, 0); }
   pullProg();
 }
 function pgLeave() {
@@ -4907,6 +4907,11 @@ document.querySelector('#bnav [data-nav="home"]').classList.add('on');
 setTimeout(pullProg, 1500);
 setInterval(pullProg, 10 * 60 * 1000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) pullProg(); });
+let pgHiddenAt = 0;
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { pgHiddenAt = Date.now(); return; }
+  if (pgHiddenAt && Date.now() - pgHiddenAt > 10 * 60 * 1000 && pgOn() === 'pgMeet') { pgDay = ''; pgRender(); }
+});
 
 load();
 render();
