@@ -5638,7 +5638,8 @@ function tpRender() {
 }
 function tpPlaces(d) { return d.places.filter(p => (p.shifts || []).length).sort((a, b) => a.name.localeCompare(b.name, 'fr')); }
 function tpLieu(st) {
-  const now = tpToday().slice(0, 7), months = (st.d.months || []).filter(m => m >= now).sort(), places = tpPlaces(st.d);
+  /* les 3 prochains mois ouverts (les suivants : flèches › du calendrier du lieu) */
+  const now = tpToday().slice(0, 7), months = (st.d.months || []).filter(m => m >= now).sort().slice(0, 3), places = tpPlaces(st.d);
   if (!places.length) return pgEmpty('Pas encore de lieu.');
   return places.map(p => '<div class="tpplace">' + pgEsc(p.name) + '</div>' + (months.length ? months.map(m => {
     const n = tpFree(st, p, m);
