@@ -117,6 +117,51 @@ body.fs .zoomfloat { left:max(16px, env(safe-area-inset-left)); bottom:calc(120p
 body.fs .v3d-top { top:calc(58px + env(safe-area-inset-top)); }
 body.fs .v3d-zoom { bottom:calc(118px + env(safe-area-inset-bottom)); }
 body.fs .v3d-note { bottom:calc(112px + env(safe-area-inset-bottom)); }
+/* v41 — Programme (comme l'appli des proclamateurs) et barre du bas */
+.bnav { position:fixed; left:0; right:0; bottom:0; z-index:45; display:none; background:#231f16; padding:10px 6px calc(10px + env(safe-area-inset-bottom)); }
+body.hasnav .bnav { display:flex; }
+body.hasnav .screen.on { padding-bottom:calc(112px + env(safe-area-inset-bottom)); }
+body.hasnav .toast { bottom:calc(104px + env(safe-area-inset-bottom)); }
+.bnav button { flex:1; border:0; background:transparent; color:#e5dccb; display:flex; flex-direction:column; align-items:center; gap:7px; font-size:13px; letter-spacing:.4px; padding:0; }
+.bnav .nico { width:64px; height:34px; border-radius:17px; display:flex; align-items:center; justify-content:center; }
+.bnav .nico svg { width:26px; height:26px; }
+.bnav button.on { color:#e7c36d; }
+.bnav button.on .nico { background:#51462a; }
+html.progon, html.progon body { background:#110e07; }
+body.progon .appbar { background:#231f16; }
+.pgcal { position:relative; display:flex; align-items:center; justify-content:center; color:#e7dfcd; overflow:hidden; flex:none; }
+.pgcal[hidden] { display:none; }
+.pgcal svg { width:26px; height:26px; pointer-events:none; }
+.pgcal input { position:absolute; inset:0; width:100%; height:100%; opacity:0; border:0; padding:0; }
+.phome { margin:18px 20px; background:#16130a; border-radius:22px; overflow:hidden; }
+.prow { display:flex; align-items:center; gap:16px; width:100%; border:0; background:transparent; color:#f1eadb; font-size:19px; letter-spacing:.3px; padding:12px 16px; text-align:left; }
+.prow:active { background:#1f1b11; }
+.pico { width:44px; height:44px; flex:none; border-radius:50%; background:#e7c36d; display:flex; align-items:center; justify-content:center; }
+.pico svg { width:26px; height:26px; }
+.ptabs { position:sticky; top:var(--abh, 64px); z-index:30; display:flex; gap:34px; padding:0 18px; background:#16130a; border-bottom:1px solid #3a3426; }
+.ptabs button { border:0; background:transparent; color:#e7c36d; font-size:17px; font-weight:600; letter-spacing:.3px; padding:17px 0 13px; border-bottom:4px solid transparent; }
+.ptabs button.on { border-bottom-color:#e7c36d; }
+.pbody { padding:6px 20px 12px; min-height:60vh; }
+.pdate { color:#f1eadb; font-size:26px; font-weight:800; margin:16px 2px 12px; }
+.ppill { background:#51462a; color:#e9dfc6; border-radius:40px; text-align:center; padding:14px 22px; font-size:17px; line-height:1.5; letter-spacing:.3px; margin:4px 0 20px; }
+.pcard { background:#16130a; border-radius:18px; padding:16px 18px; margin:3px 0; }
+.plab { color:#d9d1c1; font-size:15px; letter-spacing:.3px; line-height:1.35; }
+.pname { color:#f3ede0; font-size:19px; letter-spacing:.4px; padding-left:28px; margin-top:6px; }
+.ptitle { color:#f3ede0; font-size:19px; line-height:1.4; letter-spacing:.3px; }
+.pnote { color:#d9d1c1; font-size:15px; line-height:1.4; }
+.pbar { border-radius:16px; color:#fff; font-weight:700; font-size:19px; letter-spacing:.3px; text-align:center; padding:12px 10px; margin:22px 0 14px; }
+.pbar.joyaux { background:#3b6774; }
+.pbar.applique { background:#946f2b; }
+.pbar.vie { background:#842f2a; }
+.pbar.discours { background:#5c719e; }
+.pbar.etude { background:#888888; }
+.pbar.av { background:#6d9e6f; }
+.pserv { padding:18px 18px 16px; }
+.pwhen { color:#e8e0cf; font-size:15px; font-weight:700; }
+.pcond { color:#f3ede0; font-size:20px; font-weight:600; margin-top:4px; letter-spacing:.3px; }
+.plieu { color:#d9d1c1; font-size:18px; margin-top:4px; }
+.paddr { color:#e8e0cf; font-size:15px; margin-top:6px; }
+.pempty { color:#a89f8c; text-align:center; padding:40px 12px; line-height:1.5; font-size:15px; }
 </style>
 </head>
 <body>
@@ -126,6 +171,7 @@ body.fs .v3d-note { bottom:calc(112px + env(safe-area-inset-bottom)); }
     <h1 id="title">Mes territoires</h1>
     <p class="sub" id="sub">Seulement ce qu’on t’a donné</p>
   </div>
+  <label class="ib pgcal" id="pgCal" hidden aria-label="Choisir la date"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="M7.5 14h.01M12 14h.01M16.5 14h.01M7.5 17.5h.01M12 17.5h.01M16.5 17.5h.01" stroke-width="2.6"/></svg><input type="date" id="pgDate"></label>
 </div>
 <section class="screen on" id="home">
   <div class="actions">
@@ -214,6 +260,23 @@ body.fs .v3d-note { bottom:calc(112px + env(safe-area-inset-bottom)); }
   <p class="note">0 si tu rends seulement, sans en redemander.</p>
   <div class="actions"><button type="button" class="gold" id="doneSend">Rendre</button></div>
 </section>
+<section class="screen" id="pgHome">
+  <div class="phome">
+    <button type="button" class="prow" id="pgReunions"><span class="pico"><svg viewBox="0 0 24 24" fill="none" stroke="#2a2210" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="4.6" r="2"/><path d="M8.6 11.4c0-2 1.5-3.6 3.4-3.6s3.4 1.6 3.4 3.6"/><path d="M6.5 11.4h11M12 11.4v3.2"/><circle cx="6" cy="18.6" r="1.8"/><circle cx="12" cy="18.6" r="1.8"/><circle cx="18" cy="18.6" r="1.8"/></svg></span><span>Réunions</span></button>
+  </div>
+</section>
+<section class="screen" id="pgMeet">
+  <div class="ptabs" id="pgTabs">
+    <button type="button" data-pt="S">Semaine</button>
+    <button type="button" data-pt="W">Weekend</button>
+    <button type="button" data-pt="P">Prédication</button>
+  </div>
+  <div class="pbody" id="pgBody"></div>
+</section>
+<nav class="bnav" id="bnav">
+  <button type="button" data-nav="home"><span class="nico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 6.5l6-2.5 6 2.5 6-2.5v13.5l-6 2.5-6-2.5-6 2.5z"/><path d="M9 4v13.5M15 6.5v13.5"/></svg></span><span>Territoires</span></button>
+  <button type="button" data-nav="prog"><span class="nico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="M8.5 15.5l2.3 2.3 4.7-4.8"/></svg></span><span>Programme</span></button>
+</nav>
 <div class="toast" id="toast"></div>
 <div class="sheet" id="sheet"><div class="sheet-box" id="sheetBox"></div></div>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -4561,7 +4624,11 @@ document.getElementById('blocUndo').onclick = async () => {
 };
 document.getElementById('viewFs').onclick = () => setFs(!isFs());
 paintFs();
-document.getElementById('back').onclick = () => show('home');
+document.getElementById('back').onclick = () => {
+  const on = pgOn();
+  if (on === 'pgMeet' || on === 'pgHome') { if (pgDepth()) history.back(); else show(on === 'pgMeet' ? 'pgHome' : 'home'); return; }
+  show('home');
+};
 document.getElementById('mapBack').onclick = () => show('home');
 document.getElementById('tabPlan').onclick = () => showView('plan');
 document.getElementById('tabMap').onclick = () => { showView('map'); if (opened && (!blocTool || blocTool.terr !== opened)) openMap(opened); };
@@ -4631,6 +4698,216 @@ document.getElementById('send').onclick = async () => {
     btn.disabled = false;
   }
 };
+/* ===================== v41 — Programme des réunions (envoyé par Territoires) =====================
+   Le responsable remplit le programme dans Territoires et le valide (✓) : il arrive ici tout seul, sur un canal à lui
+   (mêmes relais que les territoires). En bas : Territoires | Programme. Programme → Réunions → Semaine, Weekend,
+   Prédication, présentés comme l'appli des proclamateurs. Les demandes et les territoires ne changent pas. */
+const PG_KEY = 'prog-data';
+const PG_JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
+const PG_MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+const PG_TASKS = [['av', 'Audio-vidéo'], ['visio', 'Vidéoconférence'], ['estrade', 'Estrade'], ['micros', 'Microphones'],
+  ['accueil', 'Accueil'], ['salle', 'Préposé à la Salle'], ['nettoyage', 'Nettoyage de la salle']];
+let pgTab = 'S', pgDay = '', pgBusy = false;
+function pgTopic() { return ASK_NTFY + 'prog'; }
+function pgEsc(s) { const d = document.createElement('div'); d.textContent = String(s == null ? '' : s); return d.innerHTML; }
+function pgIso(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+function pgDate(iso) { const a = String(iso).split('-').map(Number); return new Date(a[0], a[1] - 1, a[2]); }
+function pgMonday(d) { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() - (x.getDay() + 6) % 7); return x; }
+function pgLong(iso) { const d = pgDate(iso); return PG_JOURS[d.getDay()] + ' ' + d.getDate() + ' ' + PG_MOIS[d.getMonth()] + ' ' + d.getFullYear(); }
+function pgData() {
+  try { const d = JSON.parse(localStorage.getItem(PG_KEY) || 'null'); return d && Array.isArray(d.wk) ? d : null; } catch (e) { return null; }
+}
+function pgUpdated() {
+  const d = pgData();
+  if (!d || !d.at) return 'En attente du programme';
+  const t = new Date(d.at);
+  return 'Mis à jour le ' + t.getDate() + ' ' + PG_MOIS[t.getMonth()] + ' à ' + String(t.getHours()).padStart(2, '0') + ':' + String(t.getMinutes()).padStart(2, '0');
+}
+/* réception : le programme arrive en morceaux ; on garde le plus récent qui est complet */
+async function pullProg() {
+  if (pgBusy) return false;
+  pgBusy = true;
+  try {
+    const msgs = await ntfyRead(pgTopic());
+    const groups = new Map();
+    for (const m of msgs) {
+      const d = m.data;
+      if (!d || d.t !== 'prog' || !d.g || typeof d.d !== 'string' || !(d.n > 0) || !(d.i >= 0)) continue;
+      let g = groups.get(d.g);
+      if (!g) groups.set(d.g, g = { at: +d.at || 0, n: +d.n, parts: [] });
+      g.parts[d.i] = d.d;
+    }
+    let best = null;
+    for (const g of groups.values()) {
+      let full = true;
+      for (let i = 0; i < g.n; i++) if (typeof g.parts[i] !== 'string') { full = false; break; }
+      if (full && (!best || g.at > best.at)) best = g;
+    }
+    const cur = pgData();
+    if (!best || (cur && (cur.at || 0) >= best.at)) return false;
+    const data = JSON.parse(best.parts.slice(0, best.n).join(''));
+    if (!data || !Array.isArray(data.wk)) return false;
+    localStorage.setItem(PG_KEY, JSON.stringify(data));
+    pgRefresh();
+    toast('Programme reçu.');
+    return true;
+  } catch (e) {
+    return false;
+  } finally {
+    pgBusy = false;
+  }
+}
+function pgName(data, i) { return i ? (data.n[i - 1] || '') : ''; }
+function pgCard(label, names) {
+  const ns = names.filter(Boolean);
+  if (!ns.length) return '';
+  return '<div class="pcard"><div class="plab">' + pgEsc(label) + '</div>' + ns.map(n => '<div class="pname">' + pgEsc(n) + '</div>').join('') + '</div>';
+}
+function pgBar(cls, text) { return '<div class="pbar ' + cls + '">' + pgEsc(text) + '</div>'; }
+function pgPill(text) { return text ? '<div class="ppill">' + pgEsc(text) + '</div>' : ''; }
+function pgEmpty(text) { return '<div class="pempty">' + pgEsc(text) + '</div>'; }
+function pgTasks(data, wk) {
+  const k = wk && wk.k;
+  if (!k) return '';
+  let c = '';
+  PG_TASKS.forEach(([key, lab]) => (k[key] || []).forEach(i => { c += pgCard(lab, [pgName(data, i)]); }));
+  if (k.no) c += '<div class="pcard"><div class="pnote">' + pgEsc(k.no) + '</div></div>';
+  return c ? pgBar('av', 'A/V et Accueil') + c : '';
+}
+function pgSemaine(data, wk) {
+  const s = wk && wk.s;
+  if (!s) return pgEmpty('Pas encore de programme pour la réunion de cette semaine.');
+  const N = i => pgName(data, i), salle = e => (e[3] === 2 ? ' · Deuxième salle' : '');
+  const els = s.el || [], lect = els.filter(e => e[0] === 'Lecture de la Bible'), rest = els.filter(e => e[0] !== 'Lecture de la Bible');
+  let h = '<div class="pdate">' + pgEsc(pgLong(s.d)) + '</div>' + pgPill(s.no) + pgCard('Président', [N(s.pr)]) + pgCard('Prière d’ouverture', [N(s.o)]);
+  let j = pgCard('1. Discours', [N(s.j)]) + pgCard('2. Perles spirituelles', [N(s.pe)]);
+  lect.forEach(e => { j += pgCard('3. Lecture de la Bible' + salle(e), [N(e[1]), N(e[2])]); });
+  if (j) h += pgBar('joyaux', 'Joyaux de la parole de Dieu') + j;
+  let num = 4, a = '';
+  rest.forEach(e => { a += pgCard(num + '. ' + e[0] + salle(e), [N(e[1]), N(e[2])]); num++; });
+  a += pgCard('Conseiller de la deuxième salle', [N(s.c2)]);
+  if (a) h += pgBar('applique', 'Applique-toi au ministère') + a;
+  let v = '';
+  if (s.i1) { v += pgCard(num + '. Intervention', [N(s.i1)]); num++; }
+  if (s.i2) { v += pgCard(num + '. Intervention', [N(s.i2)]); num++; }
+  v += pgCard(num + '. Étude biblique de l’assemblée', [N(s.eb)]) + pgCard('Lecteur', [N(s.le)]) + pgCard('Prière de conclusion', [N(s.p2)]);
+  if (v) h += pgBar('vie', 'Vie chrétienne') + v;
+  return h + pgTasks(data, wk);
+}
+function pgWeekend(data, wk) {
+  const w = wk && wk.e;
+  if (!w) return pgEmpty('Pas encore de programme pour la réunion de cette semaine.');
+  const N = i => pgName(data, i);
+  let h = '<div class="pdate">' + pgEsc(pgLong(w.d)) + '</div>' + pgPill(w.no) + pgCard('Président', [N(w.pr)]);
+  if (w.ca) h += '<div class="pcard"><div class="plab">Cantique ' + pgEsc(w.ca) + '</div></div>';
+  const dp = (w.th ? '<div class="pcard"><div class="ptitle">' + pgEsc(w.th) + '</div></div>' : '') + pgCard('Orateur', [N(w.or)]);
+  if (dp) h += pgBar('discours', 'Discours public') + dp;
+  const tg = pgCard('Conducteur', [N(w.co)]) + pgCard('Lecteur', [N(w.le)]) + pgCard('Prière de conclusion', [N(w.p)]);
+  if (tg) h += pgBar('etude', 'Étude de la Tour de Garde') + tg;
+  return h + pgTasks(data, wk);
+}
+function pgPred(data, wk) {
+  const l = (wk && wk.p) || [];
+  if (!l.length) return pgEmpty('Pas de réunion pour la prédication cette semaine.');
+  return l.map(p => '<div class="pcard pserv"><div class="pwhen">' + pgEsc(pgLong(p[0]) + (p[1] ? ' à ' + p[1] : '')) + '</div>'
+    + (p[4] ? '<div class="pcond">' + pgEsc(pgName(data, p[4])) + '</div>' : '')
+    + (p[3] ? '<div class="plieu">' + pgEsc(p[3]) + '</div>' : '')
+    + (p[5] ? '<div class="paddr">' + pgEsc(p[5]) + '</div>' : '') + '</div>').join('');
+}
+function pgWeekOf(data, iso) {
+  const mon = pgIso(pgMonday(pgDate(iso)));
+  return (data.wk || []).find(w => w.d === mon) || null;
+}
+/* au départ : la semaine en cours, sinon la prochaine qui a un programme */
+function pgStartDay(data) {
+  const today = pgIso(new Date()), mon = pgIso(pgMonday(new Date()));
+  if ((data.wk || []).some(w => w.d === mon)) return today;
+  const next = (data.wk || []).find(w => w.d > mon);
+  return next ? next.d : today;
+}
+function pgRender() {
+  const box = document.getElementById('pgBody');
+  document.querySelectorAll('#pgTabs [data-pt]').forEach(b => b.classList.toggle('on', b.dataset.pt === pgTab));
+  const data = pgData();
+  if (!data) {
+    box.innerHTML = pgEmpty('Le programme n’est pas encore arrivé. Il arrive tout seul dès que le responsable l’envoie depuis Territoires.');
+    return;
+  }
+  if (!pgDay) pgDay = pgStartDay(data);
+  document.getElementById('pgDate').value = pgDay;
+  const wk = pgWeekOf(data, pgDay);
+  box.innerHTML = pgTab === 'W' ? pgWeekend(data, wk) : pgTab === 'P' ? pgPred(data, wk) : pgSemaine(data, wk);
+}
+function pgOn() { return (document.querySelector('.screen.on') || {}).id || ''; }
+function pgRefresh() {
+  const on = pgOn();
+  if (on === 'pgMeet') pgRender();
+  if (on === 'pgHome') document.getElementById('sub').textContent = pgUpdated();
+}
+/* écrans : la barre du bas sur Territoires et Programme ; le retour du téléphone revient en arrière */
+const pgShowBase = show;
+show = function (id) {
+  pgShowBase(id);
+  const prog = id === 'pgHome' || id === 'pgMeet';
+  document.body.classList.toggle('hasnav', prog || id === 'home');
+  document.body.classList.toggle('progon', prog);
+  document.documentElement.classList.toggle('progon', prog);
+  document.querySelectorAll('#bnav [data-nav]').forEach(b => b.classList.toggle('on', (b.dataset.nav === 'prog') === prog));
+  document.getElementById('pgCal').hidden = id !== 'pgMeet';
+  if (!prog) return;
+  document.getElementById('back').hidden = id === 'pgHome';
+  document.getElementById('title').textContent = 'Programme';
+  document.getElementById('sub').textContent = id === 'pgMeet' ? 'Réunions' : pgUpdated();
+  try { document.documentElement.style.setProperty('--abh', document.querySelector('.appbar').offsetHeight + 'px'); } catch (e) {}
+};
+function pgDepth() { return (history.state && history.state.pg) || 0; }
+function pgGo(id) {
+  const want = id === 'pgMeet' ? 2 : 1;
+  if (want < pgDepth()) { history.go(want - pgDepth()); return; }
+  try { for (let d = pgDepth() + 1; d <= want; d++) history.pushState({ pg: d }, ''); } catch (e) {}
+  show(id);
+  if (id === 'pgMeet') { pgRender(); window.scrollTo(0, 0); }
+  pullProg();
+}
+function pgLeave() {
+  if (pgDepth()) history.go(-pgDepth());
+  else show('home');
+}
+window.addEventListener('popstate', e => {
+  const d = (e.state && e.state.pg) || 0, on = pgOn();
+  if (d === 2) { show('pgMeet'); pgRender(); }
+  else if (d === 1) show('pgHome');
+  else if (on === 'pgHome' || on === 'pgMeet') show('home');
+});
+document.querySelectorAll('#bnav [data-nav]').forEach(b => b.onclick = () => {
+  if (b.dataset.nav === 'prog') { if (pgOn() !== 'pgHome') pgGo('pgHome'); }
+  else pgLeave();
+});
+document.getElementById('pgReunions').onclick = () => pgGo('pgMeet');
+document.querySelectorAll('#pgTabs [data-pt]').forEach(b => b.onclick = () => { pgTab = b.dataset.pt; pgRender(); window.scrollTo(0, 0); });
+document.getElementById('pgDate').onchange = e => { if (e.target.value) { pgDay = e.target.value; pgRender(); } };
+/* glisser à gauche ou à droite : semaine suivante ou précédente */
+(function () {
+  const box = document.getElementById('pgBody');
+  let x0 = null, y0 = 0;
+  box.addEventListener('touchstart', e => { const t = e.touches[0]; x0 = t.clientX; y0 = t.clientY; }, { passive: true });
+  box.addEventListener('touchend', e => {
+    if (x0 === null) return;
+    const t = e.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0;
+    x0 = null;
+    if (Math.abs(dx) < 80 || Math.abs(dy) > Math.abs(dx) * 0.6 || !pgData()) return;
+    const d = pgDate(pgDay || pgIso(new Date()));
+    d.setDate(d.getDate() + (dx < 0 ? 7 : -7));
+    pgDay = pgIso(d);
+    pgRender();
+  }, { passive: true });
+})();
+document.body.classList.add('hasnav');
+document.querySelector('#bnav [data-nav="home"]').classList.add('on');
+setTimeout(pullProg, 1500);
+setInterval(pullProg, 10 * 60 * 1000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) pullProg(); });
+
 load();
 render();
 const apple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
