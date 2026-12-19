@@ -161,6 +161,7 @@ body.progon .appbar { background:#231f16; }
 .pcond { color:#f3ede0; font-size:20px; font-weight:600; margin-top:4px; letter-spacing:.3px; }
 .plieu { color:#d9d1c1; font-size:18px; margin-top:4px; }
 .paddr { color:#e8e0cf; font-size:15px; margin-top:6px; }
+.pweek { color:#f1eadb; font-size:20px; font-weight:700; margin:18px 2px 0; }
 .pempty { color:#a89f8c; text-align:center; padding:40px 12px; line-height:1.5; font-size:15px; }
 </style>
 </head>
@@ -4776,7 +4777,7 @@ function pgTasks(data, wk) {
 }
 function pgSemaine(data, wk) {
   const s = wk && wk.s;
-  if (!s) return pgEmpty('Pas encore de programme pour la réunion de cette semaine.');
+  if (!s) return pgWeekHead() + pgEmpty('Pas encore de programme pour la réunion de cette semaine.');
   const N = i => pgName(data, i), salle = e => (e[3] === 2 ? ' · Deuxième salle' : '');
   const els = s.el || [], lect = els.filter(e => e[0] === 'Lecture de la Bible'), rest = els.filter(e => e[0] !== 'Lecture de la Bible');
   let h = '<div class="pdate">' + pgEsc(pgLong(s.d)) + '</div>' + pgPill(s.no) + pgCard('Président', [N(s.pr)]) + pgCard('Prière d’ouverture', [N(s.o)]);
@@ -4796,7 +4797,7 @@ function pgSemaine(data, wk) {
 }
 function pgWeekend(data, wk) {
   const w = wk && wk.e;
-  if (!w) return pgEmpty('Pas encore de programme pour la réunion de cette semaine.');
+  if (!w) return pgWeekHead() + pgEmpty('Pas encore de programme pour la réunion de cette semaine.');
   const N = i => pgName(data, i);
   let h = '<div class="pdate">' + pgEsc(pgLong(w.d)) + '</div>' + pgPill(w.no) + pgCard('Président', [N(w.pr)]);
   if (w.ca) h += '<div class="pcard"><div class="plab">Cantique ' + pgEsc(w.ca) + '</div></div>';
@@ -4808,7 +4809,7 @@ function pgWeekend(data, wk) {
 }
 function pgPred(data, wk) {
   const l = (wk && wk.p) || [];
-  if (!l.length) return pgEmpty('Pas de réunion pour la prédication cette semaine.');
+  if (!l.length) return pgWeekHead() + pgEmpty('Pas de réunion pour la prédication cette semaine.');
   return l.map(p => '<div class="pcard pserv"><div class="pwhen">' + pgEsc(pgLong(p[0]) + (p[1] ? ' à ' + p[1] : '')) + '</div>'
     + (p[4] ? '<div class="pcond">' + pgEsc(pgName(data, p[4])) + '</div>' : '')
     + (p[3] ? '<div class="plieu">' + pgEsc(p[3]) + '</div>' : '')
@@ -4820,10 +4821,13 @@ function pgWeekOf(data, iso) {
 }
 /* au départ : la semaine en cours, sinon la prochaine qui a un programme */
 function pgStartDay(data) {
-  const today = pgIso(new Date()), mon = pgIso(pgMonday(new Date()));
-  if ((data.wk || []).some(w => w.d === mon)) return today;
-  const next = (data.wk || []).find(w => w.d > mon);
-  return next ? next.d : today;
+  return pgIso(new Date());
+}
+function pgWeekHead() {
+  const a = pgMonday(pgDate(pgDay || pgIso(new Date()))), b = new Date(a);
+  b.setDate(b.getDate() + 6);
+  const left = a.getDate() + (a.getMonth() !== b.getMonth() ? ' ' + PG_MOIS[a.getMonth()] : '') + (a.getFullYear() !== b.getFullYear() ? ' ' + a.getFullYear() : '');
+  return '<div class="pweek">' + pgEsc('Semaine du ' + left + ' au ' + b.getDate() + ' ' + PG_MOIS[b.getMonth()] + ' ' + b.getFullYear()) + '</div>';
 }
 function pgRender() {
   const box = document.getElementById('pgBody');
