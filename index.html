@@ -163,6 +163,150 @@ body.progon .appbar { background:#231f16; }
 .paddr { color:#e8e0cf; font-size:15px; margin-top:6px; }
 .pweek { color:#f1eadb; font-size:20px; font-weight:700; margin:18px 2px 0; }
 .pempty { color:#a89f8c; text-align:center; padding:40px 12px; line-height:1.5; font-size:15px; }
+/* v44 — Tableau d'affichage */
+.bnav button > span:last-child { white-space:nowrap; }
+html.tbon, html.tbon body { background:#141108; }
+body.tbon .appbar { background:#141108; }
+.tbtabs { gap:0; padding:0; background:#141108; border-bottom:1px solid #4b4539; }
+.tbtabs button { flex:1; color:#eee8dc; font-weight:500; padding:17px 0 13px; }
+.tbtabs button.on { border-bottom-color:#e3c36e; }
+.tbbody { padding:6px 12px 12px; }
+.tbcard { background:#4b4537; border-radius:26px; padding:9px 9px 16px; margin:16px 0; }
+.tbprev { background:#141108; border-radius:22px; height:214px; display:flex; align-items:center; justify-content:center; overflow:hidden; }
+.tbprev img { height:100%; max-width:100%; object-fit:contain; display:block; }
+.tbwait { color:#8d8574; font-size:14px; }
+.tbtitle { color:#d6cdbc; font-size:20px; font-weight:500; letter-spacing:.3px; margin:14px 10px 0; }
+.tbdate { color:#d2cbbb; font-size:15px; letter-spacing:.3px; margin:4px 10px 0; }
+.tbpages { overflow:auto; padding:8px 0 30px; }
+.tbpages img { display:block; width:100%; margin:0 0 10px; background:#fff; }
+.tbpages.zoom img { width:230%; max-width:none; }
+/* v45 — Programme : Témoignage public, Évènements, Ménage */
+.phome { background:transparent; border-radius:0; overflow:visible; display:flex; flex-direction:column; gap:3px; }
+.phome .prow { background:#16130a; border-radius:5px; padding:11px 16px; }
+.phome .prow:first-child { border-radius:22px 22px 5px 5px; }
+.phome .prow:last-child { border-radius:5px 5px 22px 22px; }
+.phome .prow:active { background:#1f1b11; }
+.tpcal { width:auto; padding:0 8px; display:flex; align-items:center; gap:7px; color:#e7c36d; position:relative; overflow:hidden; flex:none; border-radius:21px; }
+.tpcal[hidden], .tpsave[hidden] { display:none; }
+.tpcal svg { width:25px; height:25px; pointer-events:none; }
+.tpcar { font-size:12px; pointer-events:none; }
+.tpcal input { position:absolute; inset:0; width:100%; height:100%; opacity:0; border:0; padding:0; }
+.tpsave { display:flex; align-items:center; justify-content:center; color:#60584b; flex:none; }
+.tpsave.on { color:#ece4d6; }
+.tpsave svg { width:25px; height:25px; }
+.tptabs { position:sticky; top:var(--abh, 64px); z-index:30; display:flex; height:52px; background:#16130a; border-bottom:1px solid #4c463a; }
+.tptabs button { flex:1; display:flex; align-items:flex-end; justify-content:center; border:0; background:transparent; padding:0; min-width:0; }
+.tptabs span { color:#e7c36d; font-size:15px; font-weight:500; letter-spacing:.2px; padding:0 3px 13px; border-bottom:3px solid transparent; border-radius:2px; white-space:nowrap; }
+.tptabs button.on span { border-bottom-color:#e7c36d; }
+.tpbody { padding-bottom:16px; min-height:60vh; }
+.tpplace { color:#e7c36d; font-size:15px; font-weight:500; letter-spacing:.3px; margin:18px 21px 10px; }
+.tpmonth { display:flex; align-items:center; gap:14px; width:calc(100% - 42px); margin:0 21px 30px; background:#16130a; border:0; border-radius:16px; padding:15px 17px 15px 18px; color:#f1eadb; font-size:18px; letter-spacing:.3px; text-align:left; }
+.tpmonth:active, .tpshift:active { background:#1f1b11; }
+.tpmi { width:27px; height:27px; flex:none; }
+.tpmi svg { width:100%; height:100%; display:block; }
+.tpmn { flex:1; }
+.tpbadge { background:#038721; color:#fff; font-weight:700; font-size:15px; border-radius:14px; min-width:42px; height:28px; padding:0 10px; display:flex; align-items:center; justify-content:center; }
+.tpnone { color:#a89f8c; font-size:15px; margin:0 21px 22px; }
+.tpday { background:#16130a; color:#ece4d6; font-size:23px; letter-spacing:.1px; margin:0 21px; padding:8px 0 10px; }
+.tplist { margin:0 21px; display:flex; flex-direction:column; gap:3px; }
+.tpshift { display:flex; align-items:center; gap:15px; background:#16130a; border:0; border-radius:4px; padding:14px 18px 14px 16px; text-align:left; color:#f1eadb; width:100%; }
+.tplist .tpshift:first-child { border-radius:16px 16px 4px 4px; }
+.tplist .tpshift:last-child { border-radius:4px 4px 16px 16px; }
+.tplist .tpshift:only-child { border-radius:16px; }
+.tpcirc { width:44px; height:44px; border-radius:50%; background:#e7c36d; flex:none; display:flex; align-items:center; justify-content:center; color:#2a2210; font-size:24px; }
+.tpcirc svg { width:26px; height:26px; }
+.tpst { flex:1; min-width:0; display:flex; flex-direction:column; gap:3px; }
+.tpsp { color:#d9d1c1; font-size:12px; letter-spacing:.5px; }
+.tpsh { color:#f1eadb; font-size:18px; letter-spacing:.3px; }
+.tpdots { display:flex; gap:4px; flex:none; }
+.tpdot { width:16px; height:16px; border-radius:50%; background:#888; }
+.tpdot.on { background:#526da2; }
+.tpwrap { margin:4px 21px 0; overflow-x:auto; }
+.tptable { border-collapse:collapse; width:100%; border:1px solid #4c4638; }
+.tptable th { background:#4c4638; color:#ece4d6; font-size:15px; font-weight:700; padding:10px 18px; width:149px; min-width:149px; text-align:center; line-height:1.4; letter-spacing:.3px; }
+.tptable th.tpcorner { width:86px; min-width:86px; }
+.tptable th.tpfill { background:transparent; width:auto; min-width:0; padding:0; }
+.tptable td { border:1px solid #4c4638; vertical-align:top; padding:4px 5px 10px; }
+.tptable td.tpfill { border-top:0; border-bottom:0; padding:0; }
+.tptable td.tptime { background:#2e2a1f; color:#ece4d6; font-size:13px; text-align:center; vertical-align:middle; }
+.tpfree { display:block; width:100%; border:0; background:transparent; color:#e7c36d; font-size:13px; letter-spacing:.2px; text-align:left; padding:7px 3px; }
+.tpfree.past { color:#6c6556; }
+.tpchip { display:block; width:100%; border:0; background:#2e2a1f; color:#e9e1d4; font-size:13px; letter-spacing:.2px; border-radius:4px; padding:5px 4px; margin:3px 0 4px; text-align:center; }
+.tpsec { position:sticky; top:calc(var(--abh, 64px) + 52px); z-index:20; background:#16130a; color:#f1eadb; font-size:23px; letter-spacing:.2px; margin:18px 21px 4px; padding:6px 0 8px; }
+.tpsec:first-child { margin-top:0; }
+.tpfreq { display:flex; align-items:center; width:100%; border:0; background:transparent; color:#ece4d6; font-size:17px; letter-spacing:.3px; padding:15px 21px; text-align:left; }
+.tpfl { flex:1; }
+.tpwarn { width:30px; height:30px; display:flex; }
+.tpwarn svg { width:100%; height:100%; }
+.tpfv { color:#e7c36d; font-size:17px; min-width:30px; text-align:center; }
+.tpcaret { color:#e7c36d; font-size:11px; width:54px; text-align:center; }
+.tpsw { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:10px 21px; color:#ece4d6; font-size:17px; letter-spacing:.3px; position:relative; cursor:pointer; }
+.tpsw input { position:absolute; opacity:0; pointer-events:none; width:1px; height:1px; }
+.tpsw i { width:52px; height:32px; border-radius:16px; border:2px solid #989181; background:#38342b; position:relative; flex:none; transition:background .15s, border-color .15s; }
+.tpsw i::after { content:''; position:absolute; left:6px; top:6px; width:16px; height:16px; border-radius:50%; background:#989181; transition:all .15s; }
+.tpsw input:checked + i { background:#e7c36d; border-color:#e7c36d; }
+.tpsw input:checked + i::after { left:22px; top:2px; width:24px; height:24px; background:#3f2e00; }
+.tpabsh { display:flex; align-items:center; justify-content:space-between; }
+.tpaddbtn { background:#e7c36d; color:#2a2210; border:0; border-radius:22px; font-size:15px; font-weight:600; padding:9px 18px 9px 14px; display:flex; align-items:center; gap:6px; letter-spacing:.3px; }
+.tpaddbtn b { font-size:22px; font-weight:400; line-height:1; }
+.tpabs { display:block; width:calc(100% - 42px); margin:8px 21px; background:#16130a; border:0; border-radius:12px; padding:12px 16px; text-align:left; color:#f1eadb; font-size:16px; }
+.tpabsn { display:block; color:#a89f8c; font-size:14px; margin-top:3px; }
+.tpsent { color:#8d8574; font-size:13px; margin:14px 21px 0; }
+.tpcalh { display:flex; align-items:center; margin:24px 26px 4px 34px; }
+.tpmsel { flex:1; border:0; background:transparent; color:#ece4d6; font-size:14px; font-weight:500; letter-spacing:.3px; text-align:left; display:flex; align-items:center; gap:16px; padding:8px 0; }
+.tpmsel .tpcaret { width:auto; color:#ece4d6; }
+.tpnav { border:0; background:transparent; color:#ece4d6; font-size:26px; width:48px; height:40px; line-height:1; }
+.tpgrid { display:grid; grid-template-columns:repeat(7, 1fr); margin:0 30px; row-gap:8px; align-items:center; }
+.tpwd { color:#ece4d6; font-size:15px; text-align:center; padding:16px 0 10px; }
+.tpd { justify-self:center; width:43px; height:43px; border-radius:50%; border:0; background:transparent; color:#635f56; font-size:17px; padding:0; }
+.tpd.on { color:#f1eadb; }
+.tpd.today { box-shadow:inset 0 0 0 1.5px #c9a85a; }
+.tpd.sel { background:#e8c26d; color:#231a05; }
+.tpdiv { height:1px; background:#4c463a; margin:40px 21px 14px; }
+.tpnone2 { color:#d9d1c1; font-size:15px; letter-spacing:.2px; margin:28px 45px; line-height:1.45; }
+.tpslott { color:#e7c36d; font-size:17px; font-weight:700; letter-spacing:.2px; margin:22px 38px 8px; }
+.tpslot { display:block; width:calc(100% - 76px); margin:0 38px 10px; background:#231f16; border:0; border-radius:11px; color:#e7c36d; font-size:17px; letter-spacing:.3px; text-align:left; padding:14px 13px; }
+.tpslot.tpname { color:#f1eadb; }
+.tpslot.past { color:#6c6556; }
+.tpform { padding:32px 38px 24px; display:flex; flex-direction:column; gap:24px; }
+.tpbox { display:block; position:relative; border:1.5px solid #989083; border-radius:4px; min-height:58px; }
+.tpbox textarea { display:block; width:100%; min-height:118px; border:0; background:transparent; color:#f1eadb; font-size:17px; padding:16px 15px; outline:none; resize:none; font-family:inherit; }
+.tpbox textarea::placeholder { color:#d9d1c1; }
+.tpdate input { position:absolute; inset:0; width:100%; height:100%; opacity:0; border:0; }
+.tpbl { position:absolute; left:13px; top:17px; color:#d9d1c1; font-size:17px; padding:0 3px; pointer-events:none; transition:all .12s; }
+.tpbox.has .tpbl { top:-10px; font-size:12px; background:#110e07; color:#e7c36d; }
+.tpbv { display:block; color:#f1eadb; font-size:17px; padding:17px 16px; min-height:55px; }
+.tpabsrow { background:#16130a; border-radius:4px; padding:12px 16px 12px 18px; line-height:1.45; }
+.tpdel { border:0; background:transparent; color:#e57373; font-size:15px; padding:10px 0; text-align:left; }
+.tpsheet { position:fixed; inset:0; z-index:210; background:rgba(0,0,0,.45); display:none; }
+.tpsheet.on { display:block; }
+.tpsheetbox { position:absolute; left:0; right:0; bottom:0; top:calc(8px + env(safe-area-inset-top)); background:#1f1b12; border-radius:24px 24px 0 0; display:flex; flex-direction:column; overflow:hidden; }
+.tphandle { width:32px; height:4px; border-radius:2px; background:#cec5b4; margin:16px auto 14px; flex:none; }
+.tpsearch { display:flex; align-items:center; gap:16px; margin:0 2px 3px; background:#2e2a21; border-radius:30px; height:58px; padding:0 18px; flex:none; }
+.tpsearch[hidden] { display:none; }
+.tpsearch svg { width:24px; height:24px; flex:none; }
+.tpsearch input { flex:1; min-width:0; border:0; background:transparent; color:#ece4d6; font-size:17px; outline:none; letter-spacing:.3px; }
+.tpsearch input::placeholder { color:#d2cabb; }
+.tpsheetlist { flex:1; overflow:auto; padding-bottom:calc(16px + env(safe-area-inset-bottom)); }
+.tprow { display:flex; align-items:center; gap:18px; width:100%; border:0; background:#16130a; color:#e7dfd4; font-size:17px; letter-spacing:.3px; padding:9px 16px; text-align:left; margin-bottom:3px; border-radius:4px; }
+.tprow:active { background:#2a251a; }
+.tprow .tpcirc { width:43px; height:43px; }
+.tpplus { font-size:26px; line-height:1; }
+.tpopt { padding:16px 20px; }
+.tphint { color:#a89f8c; font-size:15px; padding:18px 20px; line-height:1.45; }
+.tpsheett { color:#e7c36d; font-size:16px; font-weight:600; padding:6px 20px 14px; line-height:1.4; }
+.evlist { margin:22px 22px 16px; display:flex; flex-direction:column; gap:3px; }
+.evlist.mnlist { margin:38px 17px 16px; }
+.evcard { display:flex; align-items:flex-start; gap:14px; background:#16130a; border-radius:5px; padding:10px 16px 14px; }
+.evlist .evcard:first-child { border-radius:16px 16px 5px 5px; }
+.evlist .evcard:last-child { border-radius:5px 5px 16px 16px; }
+.evlist .evcard:only-child { border-radius:16px; }
+.evtxt { flex:1; min-width:0; padding-top:6px; }
+.evdate { color:#d9d1c1; font-size:14px; letter-spacing:.4px; }
+.evtitle { color:#f1eadb; font-size:20px; font-weight:600; letter-spacing:.3px; line-height:1.3; margin-top:2px; }
+.evsub { color:#e8e0cf; font-size:17px; letter-spacing:.3px; line-height:1.35; margin-top:3px; }
+.mngrp { color:#f1eadb; font-size:20px; font-weight:600; letter-spacing:.3px; padding-left:28px; margin-top:3px; line-height:1.3; }
+.mntype { color:#d9d1c1; font-size:16px; letter-spacing:.2px; margin-top:4px; line-height:1.35; }
 </style>
 </head>
 <body>
@@ -173,6 +317,8 @@ body.progon .appbar { background:#231f16; }
     <p class="sub" id="sub">Seulement ce qu’on t’a donné</p>
   </div>
   <label class="ib pgcal" id="pgCal" hidden aria-label="Choisir la date"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="M7.5 14h.01M12 14h.01M16.5 14h.01M7.5 17.5h.01M12 17.5h.01M16.5 17.5h.01" stroke-width="2.6"/></svg><input type="date" id="pgDate"></label>
+  <label class="ib tpcal" id="tpCal" hidden aria-label="Choisir le jour"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="M7.5 14h.01M12 14h.01M16.5 14h.01M7.5 17.5h.01M12 17.5h.01M16.5 17.5h.01" stroke-width="2.6"/></svg><span class="tpcar">▼</span><input type="date" id="tpDate"></label>
+  <button type="button" class="ib tpsave" id="tpSave" hidden aria-label="Enregistrer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M4.5 5.5a1 1 0 0 1 1-1h10.6l3.4 3.4v10.6a1 1 0 0 1-1 1h-13a1 1 0 0 1-1-1z"/><path d="M8 4.5v4h7v-4"/><circle cx="12" cy="14.6" r="2.4"/></svg></button>
 </div>
 <section class="screen on" id="home">
   <div class="actions">
@@ -264,6 +410,9 @@ body.progon .appbar { background:#231f16; }
 <section class="screen" id="pgHome">
   <div class="phome">
     <button type="button" class="prow" id="pgReunions"><span class="pico"><svg viewBox="0 0 24 24" fill="none" stroke="#2a2210" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="4.6" r="2"/><path d="M8.6 11.4c0-2 1.5-3.6 3.4-3.6s3.4 1.6 3.4 3.6"/><path d="M6.5 11.4h11M12 11.4v3.2"/><circle cx="6" cy="18.6" r="1.8"/><circle cx="12" cy="18.6" r="1.8"/><circle cx="18" cy="18.6" r="1.8"/></svg></span><span>Réunions</span></button>
+    <button type="button" class="prow" id="pgTp"><span class="pico"><svg viewBox="0 0 24 24" fill="none" stroke="#2a2210" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="6.6" cy="5.4" r="2"/><path d="M4.7 9.3l-1.4 5.6.7 3.9"/><path d="M8.3 9.3v9.3"/><path d="M4.7 9.3h5.6"/><path d="M8.7 5.4h9.4l.4 13"/><path d="M10.3 9.3v9.1"/><path d="M12 10.5h4.6"/><rect x="11.8" y="12.6" width="1.9" height="5.2" rx=".5"/><rect x="14.8" y="12.6" width="1.9" height="5.2" rx=".5"/></svg></span><span>Témoignage public</span></button>
+    <button type="button" class="prow" id="pgEvRow"><span class="pico"><svg viewBox="0 0 24 24" fill="none" stroke="#2a2210" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12.2 19.6H4.4V5.2h14.4v7.2"/><path d="M7.4 3.4v3.4M10.4 3.4v3.4M13.4 3.4v3.4M16.4 3.4v3.4"/><path d="M4.4 9.6h14.4M4.4 14.4h7.6M9.2 9.6v10M14 9.6v3"/><circle cx="17.4" cy="17.2" r="3.9"/><path d="M17.4 15.2v2.3M17.4 19.2v.1"/></svg></span><span>Évènements</span></button>
+    <button type="button" class="prow" id="pgMnRow"><span class="pico"><svg viewBox="0 0 24 24" fill="none" stroke="#2a2210" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5.2 4.7l5.2 5.2" stroke-width="3.6"/><path d="M5.2 4.7l5.2 5.2" stroke="#e7c36d" stroke-width=".9"/><path d="M9.5 11.3l2.6-2.6 1.4 1.4-2.6 2.6z"/><path d="M10.9 12.7l-.8 6c3.9-.4 7.2-2.7 8.8-7.2l-5.4-1.4"/><path d="M12.5 18l-.5-2.2M15.2 16.4l-1.1-1.7M17.4 14.2l-1.8-1.1"/></svg></span><span>Ménage</span></button>
   </div>
 </section>
 <section class="screen" id="pgMeet">
@@ -274,9 +423,41 @@ body.progon .appbar { background:#231f16; }
   </div>
   <div class="pbody" id="pgBody"></div>
 </section>
+<section class="screen" id="tbHome">
+  <div class="ptabs tbtabs" id="tbTabs">
+    <button type="button" data-tb="G">Général</button>
+    <button type="button" data-tb="P">Programmes</button>
+    <button type="button" data-tb="E">Événements</button>
+  </div>
+  <div class="tbbody" id="tbBody"></div>
+</section>
+<section class="screen" id="tbView"><div class="tbpages" id="tbPages"></div></section>
+<section class="screen" id="tpHome">
+  <div class="tptabs" id="tpTabs">
+    <button type="button" data-tt="L"><span>Lieu</span></button>
+    <button type="button" data-tt="D"><span>Date</span></button>
+    <button type="button" data-tt="T"><span>Tableau</span></button>
+    <button type="button" data-tt="A"><span>Disponibilité</span></button>
+  </div>
+  <div class="tpbody" id="tpBody"></div>
+</section>
+<section class="screen" id="tpPlace"><div id="tpPlaceBody"></div></section>
+<section class="screen" id="tpAbs">
+  <div class="tpform">
+    <label class="tpbox tpdate"><span class="tpbl">De</span><span class="tpbv"></span><input type="date" id="tpAbsFrom"></label>
+    <label class="tpbox tpdate"><span class="tpbl">À</span><span class="tpbv"></span><input type="date" id="tpAbsTo"></label>
+    <label class="tpsw tpabsrow"><span>Témoignage public seulement</span><input type="checkbox" id="tpAbsTp" checked><i></i></label>
+    <div class="tpbox"><textarea id="tpAbsNotes" placeholder="Notes" maxlength="300"></textarea></div>
+    <button type="button" class="tpdel" id="tpAbsDel" hidden>Supprimer cette absence</button>
+  </div>
+</section>
+<section class="screen" id="pgEv"><div id="evBody"></div></section>
+<section class="screen" id="pgMn"><div id="mnBody"></div></section>
+<div class="tpsheet" id="tpSheet"><div class="tpsheetbox"><div class="tphandle"></div><label class="tpsearch" id="tpSearch"><svg viewBox="0 0 24 24" fill="none" stroke="#ece4d6" stroke-width="2.2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5.5 5.5"/></svg><input id="tpSheetQ" placeholder="Recherche…" autocomplete="off"></label><div class="tpsheetlist" id="tpSheetList"></div></div></div>
 <nav class="bnav" id="bnav">
   <button type="button" data-nav="home"><span class="nico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 6.5l6-2.5 6 2.5 6-2.5v13.5l-6 2.5-6-2.5-6 2.5z"/><path d="M9 4v13.5M15 6.5v13.5"/></svg></span><span>Territoires</span></button>
   <button type="button" data-nav="prog"><span class="nico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="M8.5 15.5l2.3 2.3 4.7-4.8"/></svg></span><span>Programme</span></button>
+  <button type="button" data-nav="tab"><span class="nico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="13" rx="1.5"/><path d="M8.5 21l2-4M15.5 21l-2-4"/><path d="M7 8h6M7 11.5h9"/></svg></span><span>Tableau d’affichage</span></button>
 </nav>
 <div class="toast" id="toast"></div>
 <div class="sheet" id="sheet"><div class="sheet-box" id="sheetBox"></div></div>
@@ -4627,7 +4808,7 @@ document.getElementById('viewFs').onclick = () => setFs(!isFs());
 paintFs();
 document.getElementById('back').onclick = () => {
   const on = pgOn();
-  if (on === 'pgMeet' || on === 'pgHome') { if (pgDepth()) history.back(); else show(on === 'pgMeet' ? 'pgHome' : 'home'); return; }
+  if (NAV_SCREENS[on]) { if (pgDepth()) history.back(); else if (on === 'pgMeet' || on === 'tpHome' || on === 'pgEv' || on === 'pgMn') pgShow('pgHome'); else if (on === 'tpPlace' || on === 'tpAbs') pgShow('tpHome'); else if (on === 'tbView') pgShow('tbHome'); else show('home'); return; }
   show('home');
 };
 document.getElementById('mapBack').onclick = () => show('home');
@@ -4848,29 +5029,50 @@ function pgRefresh() {
   if (on === 'pgMeet') pgRender();
   if (on === 'pgHome') document.getElementById('sub').textContent = pgUpdated();
 }
-/* écrans : la barre du bas sur Territoires et Programme ; le retour du téléphone revient en arrière */
+/* écrans du bas : Territoires | Programme | Tableau d'affichage ; le retour du téléphone revient en arrière */
+const NAV_SCREENS = { pgHome: 'prog', pgMeet: 'prog', tbHome: 'tab', tbView: 'tab' };
+let tbViewTitle = 'Document', tbViewSub = '';
 const pgShowBase = show;
 show = function (id) {
   pgShowBase(id);
-  const prog = id === 'pgHome' || id === 'pgMeet';
-  document.body.classList.toggle('hasnav', prog || id === 'home');
-  document.body.classList.toggle('progon', prog);
-  document.documentElement.classList.toggle('progon', prog);
-  document.querySelectorAll('#bnav [data-nav]').forEach(b => b.classList.toggle('on', (b.dataset.nav === 'prog') === prog));
+  const nav = NAV_SCREENS[id] || '';
+  document.body.classList.toggle('hasnav', id === 'home' || id === 'pgHome' || id === 'pgMeet' || id === 'tbHome');
+  document.body.classList.toggle('progon', !!nav);
+  document.documentElement.classList.toggle('progon', !!nav);
+  document.body.classList.toggle('tbon', nav === 'tab');
+  document.documentElement.classList.toggle('tbon', nav === 'tab');
+  document.querySelectorAll('#bnav [data-nav]').forEach(b => b.classList.toggle('on', b.dataset.nav === (nav || 'home')));
   document.getElementById('pgCal').hidden = id !== 'pgMeet';
-  if (!prog) return;
-  document.getElementById('back').hidden = id === 'pgHome';
-  document.getElementById('title').textContent = 'Programme';
-  document.getElementById('sub').textContent = id === 'pgMeet' ? 'Réunions' : pgUpdated();
+  if (!nav) return;
+  document.getElementById('back').hidden = id === 'pgHome' || id === 'tbHome';
+  document.getElementById('title').textContent = nav === 'prog' ? 'Programme' : id === 'tbView' ? tbViewTitle : 'Tableau d’affichage';
+  document.getElementById('sub').textContent = id === 'pgMeet' ? 'Réunions' : id === 'pgHome' ? pgUpdated() : id === 'tbHome' ? tbUpdated() : tbViewSub;
   try { document.documentElement.style.setProperty('--abh', document.querySelector('.appbar').offsetHeight + 'px'); } catch (e) {}
 };
 function pgDepth() { return (history.state && history.state.pg) || 0; }
-function pgGo(id) {
-  const want = id === 'pgMeet' ? 2 : 1;
-  if (want < pgDepth()) { history.go(want - pgDepth()); return; }
-  try { for (let d = pgDepth() + 1; d <= want; d++) history.pushState({ pg: d }, ''); } catch (e) {}
+let pgPending = null;
+function pgShow(id) {
   show(id);
-  if (id === 'pgMeet') { pgDay = ''; pgRender(); window.scrollTo(0, 0); }
+  if (id === 'pgMeet') pgRender();
+  if (id === 'tbHome') tbRender();
+  if (id === 'tbView') tbViewRender();
+}
+/* un onglet du bas (Programme ou Tableau d'affichage) */
+function pgRoot(id) {
+  const d = pgDepth();
+  if (d >= 2) { pgPending = id; history.go(1 - d); return; }
+  try { if (d === 1) history.replaceState({ pg: 1, scr: id }, ''); else history.pushState({ pg: 1, scr: id }, ''); } catch (e) {}
+  pgShow(id);
+  window.scrollTo(0, 0);
+  if (id === 'pgHome') pullProg(); else pullTab();
+}
+/* Réunions, depuis Programme : toujours la semaine en cours */
+function pgGo(id) {
+  try { history.pushState({ pg: 2, scr: 'pgMeet' }, ''); } catch (e) {}
+  show('pgMeet');
+  pgDay = '';
+  pgRender();
+  window.scrollTo(0, 0);
   pullProg();
 }
 function pgLeave() {
@@ -4878,13 +5080,26 @@ function pgLeave() {
   else show('home');
 }
 window.addEventListener('popstate', e => {
-  const d = (e.state && e.state.pg) || 0, on = pgOn();
-  if (d === 2) { show('pgMeet'); pgRender(); }
-  else if (d === 1) show('pgHome');
-  else if (on === 'pgHome' || on === 'pgMeet') show('home');
+  const st = e.state || {}, d = st.pg || 0, on = pgOn();
+  if (pgPending && d === 1) {
+    const id = pgPending;
+    pgPending = null;
+    try { history.replaceState({ pg: 1, scr: id }, ''); } catch (er) {}
+    pgShow(id);
+    if (id === 'pgHome') pullProg(); else pullTab();
+    return;
+  }
+  pgPending = null;
+  if (d === 3 && st.scr === 'tpPlace') { tpPlaceId = st.place || ''; tpMonth = st.month || ''; tpSel = st.day || ''; pgShow('tpPlace'); }
+  else if (d === 3 && st.scr === 'tpAbs') { tpAbsEdit = st.abs == null ? -1 : +st.abs; pgShow('tpAbs'); }
+  else if (d === 2) pgShow(['tbView', 'tpHome', 'pgEv', 'pgMn'].indexOf(st.scr) >= 0 ? st.scr : 'pgMeet');
+  else if (d === 1) pgShow(st.scr === 'tbHome' ? 'tbHome' : 'pgHome');
+  else if (NAV_SCREENS[on]) show('home');
 });
 document.querySelectorAll('#bnav [data-nav]').forEach(b => b.onclick = () => {
-  if (b.dataset.nav === 'prog') { if (pgOn() !== 'pgHome') pgGo('pgHome'); }
+  const n = b.dataset.nav, on = pgOn();
+  if (n === 'prog') { if (on !== 'pgHome') pgRoot('pgHome'); }
+  else if (n === 'tab') { if (on !== 'tbHome') pgRoot('tbHome'); }
   else pgLeave();
 });
 document.getElementById('pgReunions').onclick = () => pgGo('pgMeet');
@@ -4906,15 +5121,808 @@ document.getElementById('pgDate').onchange = e => { if (e.target.value) { pgDay 
     pgRender();
   }, { passive: true });
 })();
+
+/* ===================== v44 — Tableau d'affichage (envoyé par Territoires) =====================
+   Général, Programmes, Événements : chaque document (ses pages en images) avec son titre et sa date, comme l'appli
+   des proclamateurs. La liste arrive comme le programme ; le document arrive comme le plan d'un territoire (le relais le
+   garde 3 heures). S'il manque, l'appli le redemande toute seule (au plus toutes les 2 heures) et le responsable le
+   renvoie quand Territoires est ouvert. Les documents sont gardés dans une base à part ; un document retiré du
+   tableau est effacé. */
+const TB_KEY = 'tab-data';
+let tbTab = 'G', tbBusy = false, tbDocBusy = false, tbViewId = '', tbQuickUntil = 0;
+function tbListTopic() { return ASK_NTFY + 'tab'; }
+function tbDocTopic() { return ASK_NTFY + 'tabdoc'; }
+function tbReqTopic() { return ASK_NTFY + 'tabreq'; }
+function tbData() {
+  try { const d = JSON.parse(localStorage.getItem(TB_KEY) || 'null'); return d && Array.isArray(d.items) ? d : null; } catch (e) { return null; }
+}
+function tbUpdated() {
+  const d = tbData();
+  if (!d || !d.at) return 'En attente des documents';
+  const t = new Date(d.at);
+  return 'Mis à jour le ' + t.getDate() + ' ' + PG_MOIS[t.getMonth()] + ' à ' + String(t.getHours()).padStart(2, '0') + ':' + String(t.getMinutes()).padStart(2, '0');
+}
+function tbDay(iso) { const a = String(iso || '').split('-'); return a.length === 3 ? a[2] + '/' + a[1] + '/' + a[0] : ''; }
+let tbDbP = null;
+function tbDb() {
+  if (tbDbP) return tbDbP;
+  tbDbP = new Promise((res, rej) => {
+    const r = indexedDB.open('mes-tableau', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('docs', { keyPath: 'id' });
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => { tbDbP = null; rej(r.error); };
+  });
+  return tbDbP;
+}
+async function tbReq(mode, fn) {
+  const db = await tbDb();
+  return new Promise((res, rej) => {
+    const tx = db.transaction('docs', mode), q = fn(tx.objectStore('docs'));
+    tx.oncomplete = () => res(q && q.result);
+    tx.onerror = () => rej(tx.error);
+  });
+}
+function tbGetDoc(id) { return tbReq('readonly', s => s.get(id)); }
+function tbPutDoc(doc) { return tbReq('readwrite', s => s.put(doc)); }
+function tbDelDoc(id) { return tbReq('readwrite', s => s.delete(id)); }
+function tbKeys() { return tbReq('readonly', s => s.getAllKeys()).then(k => k || []); }
+/* la liste du tableau : en morceaux, on garde la plus récente qui est complète */
+async function pullTab() {
+  if (tbBusy) return false;
+  tbBusy = true;
+  let changed = false;
+  try {
+    const msgs = await ntfyRead(tbListTopic());
+    const groups = new Map();
+    for (const m of msgs) {
+      const d = m.data;
+      if (!d || d.t !== 'tab' || !d.g || typeof d.d !== 'string' || !(d.n > 0) || !(d.i >= 0)) continue;
+      let g = groups.get(d.g);
+      if (!g) groups.set(d.g, g = { at: +d.at || 0, n: +d.n, parts: [] });
+      g.parts[d.i] = d.d;
+    }
+    let best = null;
+    for (const g of groups.values()) {
+      let full = true;
+      for (let i = 0; i < g.n; i++) if (typeof g.parts[i] !== 'string') { full = false; break; }
+      if (full && (!best || g.at > best.at)) best = g;
+    }
+    const cur = tbData();
+    if (best && (!cur || best.at > (cur.at || 0))) {
+      const data = JSON.parse(best.parts.slice(0, best.n).join(''));
+      if (data && Array.isArray(data.items)) { localStorage.setItem(TB_KEY, JSON.stringify(data)); changed = true; }
+    }
+  } catch (e) {
+  } finally {
+    tbBusy = false;
+  }
+  await tbSync(changed);
+  return changed;
+}
+/* les documents : on efface ceux qui sont retirés, on va chercher ceux qui manquent, sinon on les redemande */
+async function tbSync(changed) {
+  if (tbDocBusy) return;
+  tbDocBusy = true;
+  let got = false;
+  try {
+    const data = tbData();
+    if (data) {
+      const ids = new Set(data.items.map(x => String(x.id)));
+      const have = new Set((await tbKeys()).map(String));
+      for (const id of have) if (!ids.has(id)) await tbDelDoc(id);
+      const missing = new Set(Array.from(ids).filter(id => !have.has(id)));
+      if (missing.size) got = await tbFetchDocs(missing);
+      if (missing.size) tbAsk(missing);
+    }
+  } catch (e) {
+  } finally {
+    tbDocBusy = false;
+  }
+  if (changed || got) {
+    tbRefresh();
+    if (changed) toast('Tableau d’affichage mis à jour.');
+  }
+}
+async function tbFetchDocs(missing) {
+  let got = false;
+  for (const [base, t] of [].concat(...relayGroups(tbDocTopic()))) {
+    if (!missing.size) break;
+    let text = '';
+    try {
+      if (window.Territoires && Territoires.netGet) {
+        text = String(Territoires.netGet(base + t + '/json?poll=1&since=all') || '');
+        if (text.indexOf('err:') === 0) continue;
+      } else {
+        const r = await fetch(base + t + '/json?poll=1&since=all');
+        if (!r.ok) continue;
+        text = await r.text();
+      }
+    } catch (e) { continue; }
+    const lines = text.split('\n').filter(l => l.trim()).reverse();
+    for (const line of lines) {
+      if (!missing.size) break;
+      let o;
+      try { o = JSON.parse(line); } catch (e) { continue; }
+      if (!o || o.event !== 'message' || !o.attachment || !o.attachment.url) continue;
+      const id = String(o.attachment.name || '').replace(/\.json$/i, '');
+      if (!missing.has(id) || (o.attachment.expires && o.attachment.expires * 1000 < Date.now())) continue;
+      try {
+        let raw = '';
+        if (window.Territoires && Territoires.netGet) raw = String(Territoires.netGet(o.attachment.url) || '');
+        else raw = await (await fetch(o.attachment.url)).text();
+        const d = JSON.parse(raw);
+        if (d && d.t === 'doc' && String(d.id) === id && Array.isArray(d.pages) && d.pages.length) {
+          await tbPutDoc({ id, pages: d.pages, at: +d.at || 0 });
+          missing.delete(id);
+          got = true;
+        }
+      } catch (e) {}
+    }
+  }
+  return got;
+}
+function tbAsk(missing) {
+  let asked = {};
+  try { asked = JSON.parse(localStorage.getItem('tab-asked') || '{}') || {}; } catch (e) {}
+  const now = Date.now();
+  let any = false;
+  for (const id of missing) {
+    if (now - (asked[id] || 0) < 2 * 3600 * 1000) continue;
+    asked[id] = now;
+    any = true;
+    ntfySend(tbReqTopic(), { t: 'docask', id, device: deviceId(), at: now }).catch(() => {});
+  }
+  try { localStorage.setItem('tab-asked', JSON.stringify(asked)); } catch (e) {}
+  if (any) tbQuickUntil = now + 30 * 60 * 1000;
+}
+function tbRender() {
+  document.querySelectorAll('#tbTabs [data-tb]').forEach(b => b.classList.toggle('on', b.dataset.tb === tbTab));
+  const box = document.getElementById('tbBody'), data = tbData();
+  if (!data) {
+    box.innerHTML = pgEmpty('Le tableau d’affichage n’est pas encore arrivé. Il arrive tout seul dès que le responsable envoie un document depuis Territoires.');
+    return;
+  }
+  const items = data.items.filter(x => x.tab === tbTab).sort((a, b) => String(a.title).localeCompare(String(b.title), 'fr'));
+  if (!items.length) { box.innerHTML = pgEmpty('Rien pour l’instant dans cet onglet.'); return; }
+  box.innerHTML = items.map(x => '<div class="tbcard" data-id="' + pgEsc(x.id) + '"><div class="tbprev"><span class="tbwait">Le document arrive…</span></div>'
+    + '<div class="tbtitle">' + pgEsc(x.title) + '</div><div class="tbdate">' + pgEsc(tbDay(x.date)) + '</div></div>').join('');
+  box.querySelectorAll('.tbcard').forEach(el => {
+    el.onclick = () => tbOpen(el.dataset.id);
+    tbGetDoc(el.dataset.id).then(d => {
+      if (d && d.pages && d.pages[0]) el.querySelector('.tbprev').innerHTML = '<img alt="" src="' + d.pages[0] + '">';
+    }).catch(() => {});
+  });
+}
+function tbRefresh() {
+  const on = pgOn();
+  if (on === 'tbHome') { tbRender(); document.getElementById('sub').textContent = tbUpdated(); }
+}
+async function tbOpen(id) {
+  let d = null;
+  try { d = await tbGetDoc(id); } catch (e) {}
+  if (!d) { toast('Ce document n’est pas encore arrivé : il arrive tout seul.'); tbSync(false); return; }
+  tbViewId = id;
+  try { history.pushState({ pg: 2, scr: 'tbView', id }, ''); } catch (e) {}
+  pgShow('tbView');
+  window.scrollTo(0, 0);
+}
+async function tbViewRender() {
+  const id = (history.state && history.state.id) || tbViewId;
+  const item = ((tbData() || {}).items || []).find(x => x.id === id);
+  let d = null;
+  try { d = await tbGetDoc(id); } catch (e) {}
+  const n = d ? d.pages.length : 0;
+  tbViewTitle = item ? item.title : 'Document';
+  tbViewSub = (n > 1 ? n + ' pages' : '1 page') + ' · touche deux fois pour agrandir';
+  if (pgOn() === 'tbView') {
+    document.getElementById('title').textContent = tbViewTitle;
+    document.getElementById('sub').textContent = tbViewSub;
+  }
+  const box = document.getElementById('tbPages');
+  box.classList.remove('zoom');
+  box.innerHTML = d ? d.pages.map(p => '<img alt="" src="' + p + '">').join('') : pgEmpty('Ce document n’est plus au tableau.');
+}
+document.querySelectorAll('#tbTabs [data-tb]').forEach(b => b.onclick = () => { tbTab = b.dataset.tb; tbRender(); window.scrollTo(0, 0); });
+(function () {
+  const box = document.getElementById('tbPages');
+  let last = 0;
+  box.addEventListener('click', () => { const t = Date.now(); if (t - last < 350) { box.classList.toggle('zoom'); last = 0; } else last = t; });
+})();
 document.body.classList.add('hasnav');
 document.querySelector('#bnav [data-nav="home"]').classList.add('on');
 setTimeout(pullProg, 1500);
+setTimeout(pullTab, 2500);
 setInterval(pullProg, 10 * 60 * 1000);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) pullProg(); });
+setInterval(pullTab, 10 * 60 * 1000);
+setInterval(() => { if (Date.now() < tbQuickUntil && !document.hidden) tbSync(false); }, 2 * 60 * 1000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { pullProg(); pullTab(); } });
 let pgHiddenAt = 0;
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { pgHiddenAt = Date.now(); return; }
   if (pgHiddenAt && Date.now() - pgHiddenAt > 10 * 60 * 1000 && pgOn() === 'pgMeet') { pgDay = ''; pgRender(); }
+});
+
+/* ===================== v45 — Programme : Témoignage public, Évènements, Ménage =====================
+   Sous Réunions, comme l'appli des proclamateurs.
+   - Témoignage public : le responsable met dans Territoires les lieux, les créneaux (jour, heures, nombre de places)
+     et les mois ouverts ; ça arrive ici comme le programme. Chacun s'inscrit avec « Choisir » (ou se retire) :
+     l'inscription part sur un canal à elle (le relais la garde 3 jours), les autres la voient dès qu'ils ouvrent
+     l'appli, et Territoires la range dans le tableau qu'il renvoie. Disponibilité (fréquence, créneaux, absences)
+     part au responsable avec l'icône Enregistrer.
+   - Évènements et Ménage : écrits par le responsable dans Territoires, reçus ici comme le programme. */
+const TP_KEY = 'tp-data', EVM_KEY = 'evm-data';
+const PG_ABR = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+const TP_WD = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
+function tpSvg(stroke, w) {
+  return '<svg viewBox="0 0 24 24" fill="none" stroke="' + stroke + '" stroke-width="' + (w || 1.6) + '" stroke-linecap="round" stroke-linejoin="round"><circle cx="6.6" cy="5.4" r="2"/><path d="M4.7 9.3l-1.4 5.6.7 3.9"/><path d="M8.3 9.3v9.3"/><path d="M4.7 9.3h5.6"/><path d="M8.7 5.4h9.4l.4 13"/><path d="M10.3 9.3v9.1"/><path d="M12 10.5h4.6"/><rect x="11.8" y="12.6" width="1.9" height="5.2" rx=".5"/><rect x="14.8" y="12.6" width="1.9" height="5.2" rx=".5"/></svg>';
+}
+const TP_ICON = tpSvg('#2a2210', 1.6);
+const TP_ICON_LINE = tpSvg('#cdc6b6', 1.5);
+const EV_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="#2a2210" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12.2 19.6H4.4V5.2h14.4v7.2"/><path d="M7.4 3.4v3.4M10.4 3.4v3.4M13.4 3.4v3.4M16.4 3.4v3.4"/><path d="M4.4 9.6h14.4M4.4 14.4h7.6M9.2 9.6v10M14 9.6v3"/><circle cx="17.4" cy="17.2" r="3.9"/><path d="M17.4 15.2v2.3M17.4 19.2v.1"/></svg>';
+const MN_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="#2a2210" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5.2 4.7l5.2 5.2" stroke-width="3.6"/><path d="M5.2 4.7l5.2 5.2" stroke="#e7c36d" stroke-width=".9"/><path d="M9.5 11.3l2.6-2.6 1.4 1.4-2.6 2.6z"/><path d="M10.9 12.7l-.8 6c3.9-.4 7.2-2.7 8.8-7.2l-5.4-1.4"/><path d="M12.5 18l-.5-2.2M15.2 16.4l-1.1-1.7M17.4 14.2l-1.8-1.1"/></svg>';
+const TP_PERSON = '<svg viewBox="0 0 24 24" fill="none" stroke="#2a2210" stroke-width="1.5" stroke-linecap="round"><circle cx="12" cy="8.6" r="3"/><path d="M6.4 19.4v-1.2c0-2.7 2.5-4.6 5.6-4.6s5.6 1.9 5.6 4.6v1.2"/></svg>';
+const TP_WARN = '<svg viewBox="0 0 24 24" fill="none" stroke="#eed202" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3.6l9.4 16.4H2.6z"/><path d="M12 10v4.6M12 17.2v.1" stroke-linecap="round"/></svg>';
+let tpTab = 'L', tpDay = '', tpPlaceId = '', tpMonth = '', tpSel = '', tpBusy = false, evmBusy = false, tpEvents = [], tpDirty = false, tpAbsEdit = -1;
+function tpTopic() { return ASK_NTFY + 'tp'; }
+function tpRegTopic() { return ASK_NTFY + 'tpreg'; }
+function tpDispoTopic() { return ASK_NTFY + 'tpdispo'; }
+function evmTopic() { return ASK_NTFY + 'evm'; }
+function tpLoad(key, def) { try { const v = JSON.parse(localStorage.getItem(key) || 'null'); return v == null ? def : v; } catch (e) { return def; } }
+function tpStore(key, v) { try { localStorage.setItem(key, JSON.stringify(v)); } catch (e) {} }
+function tpAttr(s) { return pgEsc(s).replace(/"/g, '&quot;'); }
+function tpData() { const d = tpLoad(TP_KEY, null); return d && Array.isArray(d.places) ? d : null; }
+function evmData() { const d = tpLoad(EVM_KEY, null); return d && Array.isArray(d.ev) && Array.isArray(d.mn) ? d : null; }
+function tpToday() { return pgIso(new Date()); }
+function tpDayOf(t) { return pgIso(new Date(+t || 0)); }
+function tpHm(s, e) { return s + ' – ' + e; }
+function tpMonthLabel(m) { const a = String(m).split('-'); return PG_MOIS[+a[1] - 1] + ' ' + a[0]; }
+function tpSleep(ms) { return new Promise(ok => setTimeout(ok, ms)); }
+/* « samedi 27 février 2027 », ou « 15–20 déc. 2026 » pour plusieurs jours (comme l'appli) */
+function pgRange(a, b) {
+  if (!b || b <= a) return pgLong(a);
+  const x = pgDate(a), y = pgDate(b);
+  if (x.getFullYear() === y.getFullYear() && x.getMonth() === y.getMonth()) return x.getDate() + '–' + y.getDate() + ' ' + PG_ABR[y.getMonth()] + ' ' + y.getFullYear();
+  if (x.getFullYear() === y.getFullYear()) return x.getDate() + ' ' + PG_ABR[x.getMonth()] + ' – ' + y.getDate() + ' ' + PG_ABR[y.getMonth()] + ' ' + y.getFullYear();
+  return x.getDate() + ' ' + PG_ABR[x.getMonth()] + ' ' + x.getFullYear() + ' – ' + y.getDate() + ' ' + PG_ABR[y.getMonth()] + ' ' + y.getFullYear();
+}
+/* ---------- réception : le plus récent des envois complets du responsable ---------- */
+async function pgSnap(topic, type) {
+  const msgs = await ntfyRead(topic), groups = new Map();
+  for (const m of msgs) {
+    const d = m.data;
+    if (!d || d.t !== type || !d.g || typeof d.d !== 'string' || !(d.n > 0) || !(d.i >= 0)) continue;
+    let g = groups.get(d.g);
+    if (!g) groups.set(d.g, g = { at: +d.at || 0, n: +d.n, parts: [] });
+    g.parts[d.i] = d.d;
+  }
+  let best = null;
+  for (const g of groups.values()) {
+    let full = true;
+    for (let i = 0; i < g.n; i++) if (typeof g.parts[i] !== 'string') { full = false; break; }
+    if (full && (!best || g.at > best.at)) best = g;
+  }
+  if (!best) return null;
+  try { return JSON.parse(best.parts.slice(0, best.n).join('')); } catch (e) { return null; }
+}
+async function pullEvm() {
+  if (evmBusy) return;
+  evmBusy = true;
+  try {
+    const data = await pgSnap(evmTopic(), 'evm'), cur = evmData();
+    if (data && Array.isArray(data.ev) && Array.isArray(data.mn) && (!cur || (+data.at || 0) > (+cur.at || 0))) {
+      tpStore(EVM_KEY, data);
+      const on = pgOn();
+      if (on === 'pgEv') evRender();
+      if (on === 'pgMn') mnRender();
+    }
+  } catch (e) {
+  } finally {
+    evmBusy = false;
+  }
+}
+async function pullTp() {
+  if (tpBusy) return;
+  tpBusy = true;
+  try {
+    try {
+      const data = await pgSnap(tpTopic(), 'tp'), cur = tpData();
+      if (data && Array.isArray(data.places) && (!cur || (+data.at || 0) > (+cur.at || 0))) tpStore(TP_KEY, data);
+    } catch (e) {}
+    try {
+      const msgs = await ntfyRead(tpRegTopic());
+      tpEvents = msgs.map(m => m.data).filter(x => x && x.t === 'tpreg' && x.id && x.k);
+    } catch (e) {}
+    tpSweep();
+  } finally {
+    tpBusy = false;
+  }
+  tpRefresh();
+}
+function tpRefresh() {
+  const on = pgOn();
+  if (on === 'tpHome' && tpTab !== 'A') tpRender();
+  if (on === 'tpPlace') tpPlaceRender();
+}
+/* ---------- l'état : le tableau du responsable, plus les inscriptions qu'il n'a pas encore rangées ---------- */
+function tpShift(d, k) {
+  const a = String(k || '').split('|');
+  if (a.length !== 3 || !d) return null;
+  const p = d.places.find(x => x.id === a[0]), s = p && (p.shifts || []).find(x => x.id === a[2]);
+  return p && s ? { p, s, date: a[1] } : null;
+}
+function tpOpen(d, date) { return (d.months || []).indexOf(String(date).slice(0, 7)) >= 0; }
+/* mêmes règles que Territoires : premier arrivé, dans la limite des places, mois ouvert, bon jour */
+function tpApply(d, regs, e) {
+  const x = tpShift(d, e.k), name = String(e.n || '').trim().slice(0, 60);
+  if (!x || !name || !/^\d{4}-\d\d-\d\d$/.test(x.date)) return false;
+  const list = regs[e.k] || (regs[e.k] = []);
+  if (e.op === 'del') {
+    const i = list.findIndex(r => r.n === name && (!r.dev || !e.dev || r.dev === e.dev));
+    if (i < 0) return false;
+    list.splice(i, 1);
+    return true;
+  }
+  if (list.some(r => r.n === name) || list.length >= (+x.s.n || 1) || !tpOpen(d, x.date) || pgDate(x.date).getDay() !== +x.s.d || x.date < tpDayOf(e.at)) return false;
+  list.push({ n: name, at: +e.at || 0, dev: String(e.dev || '') });
+  return true;
+}
+function tpMine() { return tpLoad('tp-mine', []).filter(e => e && e.id && e.k); }
+function tpState() {
+  const d = tpData(), regs = {};
+  if (!d) return { d: null, regs };
+  const N = i => (d.n || [])[i - 1] || '';
+  for (const k in (d.regs || {})) regs[k] = (d.regs[k] || []).map(r => ({ n: N(r[0]), at: r[1] || 0, dev: r[2] || '' })).filter(r => r.n);
+  const done = new Set(d.done || []), seen = new Set(), evs = [];
+  for (const e of tpEvents.concat(tpMine())) {
+    if (!e || !e.id || !e.k || seen.has(e.id) || done.has(e.id)) continue;
+    seen.add(e.id);
+    evs.push(e);
+  }
+  evs.sort((a, b) => (+a.at || 0) - (+b.at || 0) || String(a.id).localeCompare(String(b.id)));
+  for (const e of evs) tpApply(d, regs, e);
+  return { d, regs };
+}
+function tpShiftsOn(d, date) {
+  const out = [];
+  if (!d || !tpOpen(d, date)) return out;
+  const wd = pgDate(date).getDay();
+  for (const p of d.places) for (const s of (p.shifts || [])) if (+s.d === wd) out.push({ p, s, k: p.id + '|' + date + '|' + s.id });
+  return out.sort((a, b) => String(a.s.s).localeCompare(String(b.s.s)) || a.p.name.localeCompare(b.p.name, 'fr'));
+}
+/* créneaux à venir du mois encore avec de la place (le chiffre vert) */
+function tpFree(st, p, month) {
+  const today = tpToday(), a = month.split('-').map(Number), last = new Date(a[0], a[1], 0).getDate();
+  let c = 0;
+  for (let day = 1; day <= last; day++) {
+    const date = month + '-' + String(day).padStart(2, '0');
+    if (date < today) continue;
+    const wd = pgDate(date).getDay();
+    for (const s of (p.shifts || [])) if (+s.d === wd && (st.regs[p.id + '|' + date + '|' + s.id] || []).length < (+s.n || 1)) c++;
+  }
+  return c;
+}
+/* le premier jour (à partir d'aujourd'hui) qui a des créneaux */
+function tpFirstDay(d) {
+  const x = new Date();
+  for (let i = 0; i < 70; i++) {
+    const iso = pgIso(x);
+    if (tpShiftsOn(d, iso).length) return iso;
+    x.setDate(x.getDate() + 1);
+  }
+  return tpToday();
+}
+/* ---------- s'inscrire, se retirer ---------- */
+function tpNames() {
+  const a = [], w = String(localStorage.getItem('who-name') || '').trim();
+  if (w) a.push(w);
+  tpLoad('tp-names', []).forEach(n => { if (n && a.indexOf(n) < 0) a.push(n); });
+  return a;
+}
+function tpRemember(name) {
+  if (!String(localStorage.getItem('who-name') || '').trim()) { localStorage.setItem('who-name', name); return; }
+  const names = tpLoad('tp-names', []);
+  if (tpNames().indexOf(name) < 0) { names.push(name); tpStore('tp-names', names.slice(-12)); }
+}
+/* l'inscription part tout de suite, puis en copies programmées (le relais la garde ainsi 3 jours) */
+async function tpPost(e) {
+  const msg = { t: 'tpreg', id: e.id, k: e.k, n: e.n, op: e.op, dev: e.dev, at: e.at };
+  await ntfySend(tpRegTopic(), msg);
+  (async () => {
+    for (const h of [11, 22, 33, 44, 55, 66]) {
+      await tpSleep(400);
+      try { await ntfySend(tpRegTopic() + '?delay=' + h + 'h', msg); } catch (er) {}
+    }
+  })();
+}
+/* les miennes : oubliées quand Territoires les a rangées ; renvoyées si elles attendent depuis plus de 60 h */
+function tpSweep() {
+  const d = tpData(), done = new Set((d && d.done) || []), mine = tpMine();
+  const keep = mine.filter(e => !done.has(e.id) && Date.now() - (+e.at || 0) < 7 * 86400000);
+  let changed = keep.length !== mine.length;
+  for (const e of keep) {
+    if (Date.now() - (+e.posted || +e.at || 0) < 60 * 3600000) continue;
+    e.posted = Date.now();
+    changed = true;
+    tpPost(e).catch(() => {});
+  }
+  if (changed) tpStore('tp-mine', keep);
+}
+async function tpSendReg(k, name, op) {
+  const e = { id: 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), k, n: name, op, dev: deviceId(), at: Date.now() };
+  toast(op === 'del' ? 'Retrait…' : 'Inscription…');
+  try {
+    await tpPost(e);
+  } catch (er) {
+    toast('Pas envoyé : vérifie le Wi-Fi ou la 4G, puis réessaie.');
+    return false;
+  }
+  e.posted = Date.now();
+  const mine = tpMine();
+  mine.push(e);
+  tpStore('tp-mine', mine);
+  toast(op === 'del' ? name + ' est retiré de ce créneau.' : name + ' est inscrit.');
+  tpRefresh();
+  return true;
+}
+function tpChoose(k) {
+  const st = tpState(), x = tpShift(st.d, k);
+  if (!x) return;
+  const list = st.regs[k] || [];
+  if (x.date < tpToday()) return;
+  if (list.length >= (+x.s.n || 1)) { toast('Ce créneau est complet.'); return; }
+  tpSheet(name => {
+    if (list.some(r => r.n === name)) { toast(name + ' est déjà inscrit.'); return; }
+    tpRemember(name);
+    tpSendReg(k, name, 'add');
+  });
+}
+function tpMayLeave(r) { return r.dev === deviceId() || (!r.dev && tpNames().indexOf(r.n) >= 0); }
+function tpTapName(k, name) {
+  const st = tpState(), x = tpShift(st.d, k), r = (st.regs[k] || []).find(y => y.n === name);
+  if (!x || !r) return;
+  if (!tpMayLeave(r) || x.date < tpToday()) { toast(name + ' est inscrit.'); return; }
+  tpChoice('Retirer ' + name + ' de ce créneau ?', [['del', 'Retirer'], ['', 'Annuler']], v => { if (v === 'del') tpSendReg(k, name, 'del'); });
+}
+/* la feuille « Recherche… » (ses noms ; un nom écrit s'ajoute) */
+function tpSheetOpen() {
+  const box = document.getElementById('tpSheet');
+  box.classList.add('on');
+  box.onclick = e => { if (e.target === box) tpSheetClose(); };
+}
+function tpSheetClose() { document.getElementById('tpSheet').classList.remove('on'); }
+function tpSheet(cb, hint) {
+  const q = document.getElementById('tpSheetQ'), list = document.getElementById('tpSheetList');
+  document.getElementById('tpSearch').hidden = false;
+  const paint = () => {
+    const t = q.value.trim().replace(/\s+/g, ' '), lo = t.toLowerCase(), all = tpNames();
+    const names = all.filter(n => !lo || n.toLowerCase().indexOf(lo) >= 0);
+    let h = names.map(n => '<button type="button" class="tprow" data-n="' + tpAttr(n) + '"><span class="tpcirc">' + TP_PERSON + '</span><span>' + pgEsc(n) + '</span></button>').join('');
+    if (t.length > 1 && all.indexOf(t) < 0) h += '<button type="button" class="tprow" data-n="' + tpAttr(t) + '"><span class="tpcirc tpplus">+</span><span>' + pgEsc(t) + '</span></button>';
+    if (!h) h = '<div class="tphint">' + pgEsc(hint || 'Écris ton nom dans Recherche… (NOM, Prénom), puis touche-le.') + '</div>';
+    list.innerHTML = h;
+    list.querySelectorAll('[data-n]').forEach(b => b.onclick = () => { tpSheetClose(); cb(b.dataset.n); });
+  };
+  q.value = '';
+  q.oninput = paint;
+  paint();
+  tpSheetOpen();
+}
+/* une petite liste de choix dans la même feuille */
+function tpChoice(title, opts, cb) {
+  const list = document.getElementById('tpSheetList');
+  document.getElementById('tpSearch').hidden = true;
+  list.innerHTML = '<div class="tpsheett">' + pgEsc(title) + '</div>' + opts.map(([v, l]) => '<button type="button" class="tprow tpopt" data-v="' + tpAttr(v) + '"><span>' + pgEsc(l) + '</span></button>').join('');
+  list.querySelectorAll('[data-v]').forEach(b => b.onclick = () => { tpSheetClose(); cb(b.dataset.v); });
+  tpSheetOpen();
+}
+/* ---------- Témoignage public : Lieu, Date, Tableau, Disponibilité ---------- */
+function tpBar() {
+  const on = pgOn();
+  document.getElementById('tpCal').hidden = !(on === 'tpHome' && (tpTab === 'D' || tpTab === 'T'));
+  const save = document.getElementById('tpSave');
+  save.hidden = !((on === 'tpHome' && tpTab === 'A') || on === 'tpAbs');
+  save.classList.toggle('on', on === 'tpAbs' ? tpAbsReady() : !!tpDirty);
+}
+function tpRender() {
+  document.querySelectorAll('#tpTabs [data-tt]').forEach(b => b.classList.toggle('on', b.dataset.tt === tpTab));
+  tpBar();
+  const box = document.getElementById('tpBody'), st = tpState();
+  if (!st.d) {
+    box.innerHTML = pgEmpty('Le témoignage public n’est pas encore arrivé. Il arrive tout seul dès que le responsable l’envoie depuis Territoires.');
+    return;
+  }
+  if (!tpDay) tpDay = tpFirstDay(st.d);
+  document.getElementById('tpDate').value = tpDay;
+  box.innerHTML = tpTab === 'D' ? tpByDate(st) : tpTab === 'T' ? tpTable(st) : tpTab === 'A' ? tpDispo(st) : tpLieu(st);
+  tpBind(box);
+}
+function tpPlaces(d) { return d.places.filter(p => (p.shifts || []).length).sort((a, b) => a.name.localeCompare(b.name, 'fr')); }
+function tpLieu(st) {
+  const now = tpToday().slice(0, 7), months = (st.d.months || []).filter(m => m >= now).sort(), places = tpPlaces(st.d);
+  if (!places.length) return pgEmpty('Pas encore de lieu.');
+  return places.map(p => '<div class="tpplace">' + pgEsc(p.name) + '</div>' + (months.length ? months.map(m => {
+    const n = tpFree(st, p, m);
+    return '<button type="button" class="tpmonth" data-place="' + tpAttr(p.id) + '" data-month="' + m + '"><span class="tpmi">' + TP_ICON_LINE + '</span><span class="tpmn">' + tpMonthLabel(m) + '</span>' + (n ? '<span class="tpbadge">' + n + '</span>' : '') + '</button>';
+  }).join('') : '<div class="tpnone">Les programmes ne sont pas encore disponibles</div>')).join('');
+}
+function tpDots(st, x) {
+  const n = (st.regs[x.k] || []).length;
+  let h = '';
+  for (let i = 0; i < (+x.s.n || 1); i++) h += '<span class="tpdot' + (i < n ? ' on' : '') + '"></span>';
+  return h;
+}
+function tpByDate(st) {
+  const xs = tpShiftsOn(st.d, tpDay);
+  return '<div class="tpday">' + pgEsc(pgLong(tpDay)) + '</div>' + (xs.length ? '<div class="tplist">' + xs.map(x => '<button type="button" class="tpshift" data-place="' + tpAttr(x.p.id) + '" data-day="' + tpDay + '"><span class="tpcirc">' + TP_ICON + '</span><span class="tpst"><span class="tpsp">' + pgEsc(x.p.name) + '</span><span class="tpsh">' + tpHm(x.s.s, x.s.e) + '</span></span><span class="tpdots">' + tpDots(st, x) + '</span></button>').join('') + '</div>' : pgEmpty('Pas de témoignage public ce jour-là.'));
+}
+function tpTable(st) {
+  const xs = tpShiftsOn(st.d, tpDay), past = tpDay < tpToday();
+  let h = '<div class="tpday">' + pgEsc(pgLong(tpDay)) + '</div>';
+  if (!xs.length) return h + pgEmpty('Pas de témoignage public ce jour-là.');
+  const places = [], times = [];
+  xs.forEach(x => { if (places.indexOf(x.p) < 0) places.push(x.p); if (times.indexOf(x.s.s) < 0) times.push(x.s.s); });
+  times.sort();
+  h += '<div class="tpwrap"><table class="tptable"><tr><th class="tpcorner"></th>' + places.map(p => '<th>' + pgEsc(p.name) + '</th>').join('') + '<th class="tpfill"></th></tr>';
+  for (const t of times) {
+    h += '<tr><td class="tptime">' + pgEsc(t) + '</td>';
+    for (const p of places) {
+      const x = xs.find(y => y.p === p && y.s.s === t);
+      if (!x) { h += '<td></td>'; continue; }
+      const list = st.regs[x.k] || [];
+      let c = '';
+      for (let i = 0; i < (+x.s.n || 1); i++) {
+        c += list[i] ? '<button type="button" class="tpchip" data-k="' + tpAttr(x.k) + '" data-n="' + tpAttr(list[i].n) + '">' + pgEsc(list[i].n) + '</button>'
+          : '<button type="button" class="tpfree' + (past ? ' past' : '') + '" data-k="' + tpAttr(x.k) + '">Disponibilité</button>';
+      }
+      h += '<td>' + c + '</td>';
+    }
+    h += '<td class="tpfill"></td></tr>';
+  }
+  return h + '</table></div>';
+}
+/* mes disponibilités : gardées sur le téléphone, envoyées au responsable avec Enregistrer */
+function tpMyDispo() { const d = tpLoad('tp-dispo', null) || {}; return { slots: d.slots || {}, f: d.f || {}, abs: Array.isArray(d.abs) ? d.abs : [], sent: d.sent || 0 }; }
+function tpSetDispo(d) { tpStore('tp-dispo', d); tpDirty = true; tpBar(); }
+const TP_FREQ = [['d', 'Quotidiennement', 4], ['w', 'Hebdomadairement', 10], ['m', 'Mensuel', 25]];
+function tpSlotOrder(s) { return ((+s.d + 6) % 7) * 10000 + parseInt(String(s.s).replace(':', ''), 10); }
+function tpDispo(st) {
+  const my = tpMyDispo();
+  let h = '<div class="tpsec">Fréquence</div>' + TP_FREQ.map(([k, l]) => '<button type="button" class="tpfreq" data-f="' + k + '"><span class="tpfl">' + l + '</span>'
+    + (my.f[k] ? '<span class="tpfv">' + my.f[k] + '</span>' : '<span class="tpwarn">' + TP_WARN + '</span>') + '<span class="tpcaret">▼</span></button>').join('');
+  for (const p of tpPlaces(st.d)) {
+    h += '<div class="tpsec">' + pgEsc(p.name) + '</div>' + (p.shifts || []).slice().sort((a, b) => tpSlotOrder(a) - tpSlotOrder(b)).map(s => {
+      const key = p.id + '|' + s.id;
+      return '<label class="tpsw"><span>' + TP_WD[+s.d] + ' ' + pgEsc(tpHm(s.s, s.e)) + '</span><input type="checkbox" data-slot="' + tpAttr(key) + '"' + (my.slots[key] ? ' checked' : '') + '><i></i></label>';
+    }).join('');
+  }
+  h += '<div class="tpsec tpabsh"><span>Absences</span><button type="button" class="tpaddbtn" id="tpAbsAdd"><b>+</b> Ajouter</button></div>';
+  h += my.abs.map((a, i) => '<button type="button" class="tpabs" data-abs="' + i + '"><span>' + pgEsc('Du ' + tbDay(a.from) + ' au ' + tbDay(a.to)) + '</span><span class="tpabsn">' + pgEsc((a.tp ? 'Témoignage public seulement' : 'Toutes les activités') + (a.notes ? ' · ' + a.notes : '')) + '</span></button>').join('');
+  if (my.sent) h += '<div class="tpsent">Envoyé au responsable le ' + pgEsc(tbDay(pgIso(new Date(my.sent)))) + '</div>';
+  return h;
+}
+function tpBind(box) {
+  box.querySelectorAll('.tpmonth').forEach(b => b.onclick = () => tpOpenPlace(b.dataset.place, b.dataset.month, ''));
+  box.querySelectorAll('.tpshift').forEach(b => b.onclick = () => tpOpenPlace(b.dataset.place, b.dataset.day.slice(0, 7), b.dataset.day));
+  box.querySelectorAll('.tpfree').forEach(b => b.onclick = () => tpChoose(b.dataset.k));
+  box.querySelectorAll('.tpchip').forEach(b => b.onclick = () => tpTapName(b.dataset.k, b.dataset.n));
+  box.querySelectorAll('[data-slot]').forEach(c => c.onchange = () => { const d = tpMyDispo(); if (c.checked) d.slots[c.dataset.slot] = 1; else delete d.slots[c.dataset.slot]; tpSetDispo(d); });
+  box.querySelectorAll('.tpfreq').forEach(b => b.onclick = () => {
+    const f = TP_FREQ.find(x => x[0] === b.dataset.f), opts = [['0', 'Pas de limite']];
+    for (let i = 1; i <= f[2]; i++) opts.push([String(i), String(i)]);
+    tpChoice(f[1], opts, v => { const d = tpMyDispo(); if (+v) d.f[f[0]] = +v; else delete d.f[f[0]]; tpSetDispo(d); tpRender(); });
+  });
+  const add = box.querySelector('#tpAbsAdd');
+  if (add) add.onclick = () => tpOpenAbs(-1);
+  box.querySelectorAll('.tpabs').forEach(b => b.onclick = () => tpOpenAbs(+b.dataset.abs));
+}
+function tpAskName(cb) {
+  const w = String(localStorage.getItem('who-name') || '').trim();
+  if (w) { cb(w); return; }
+  tpSheet(n => { localStorage.setItem('who-name', n); cb(n); }, 'Écris ton nom dans Recherche… (NOM, Prénom), puis touche-le : le responsable saura de qui viennent ces disponibilités.');
+}
+async function tpSendDispo() {
+  if (!tpDirty) { toast('Rien de nouveau à envoyer.'); return; }
+  tpAskName(async name => {
+    const my = tpMyDispo();
+    const msg = { t: 'tpdispo', id: 'a' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), n: name, dev: deviceId(), at: Date.now(), slots: Object.keys(my.slots), f: my.f, abs: my.abs };
+    toast('Envoi…');
+    try {
+      await ntfySend(tpDispoTopic(), msg);
+    } catch (e) {
+      toast('Pas envoyé : vérifie le Wi-Fi ou la 4G, puis réessaie.');
+      return;
+    }
+    (async () => { for (const h of [11, 22, 33, 44, 55, 66]) { await tpSleep(400); try { await ntfySend(tpDispoTopic() + '?delay=' + h + 'h', msg); } catch (e) {} } })();
+    my.sent = Date.now();
+    tpStore('tp-dispo', my);
+    tpDirty = false;
+    tpBar();
+    toast('Disponibilités envoyées au responsable.');
+    if (pgOn() === 'tpHome' && tpTab === 'A') tpRender();
+  });
+}
+/* ---------- le calendrier d'un lieu ---------- */
+function tpOpenPlace(pid, month, day) {
+  tpPlaceId = pid;
+  tpMonth = month || tpToday().slice(0, 7);
+  tpSel = day || '';
+  try { history.pushState({ pg: 3, scr: 'tpPlace', place: pid, month: tpMonth, day: tpSel }, ''); } catch (e) {}
+  pgShow('tpPlace');
+  window.scrollTo(0, 0);
+}
+function tpPlaceRender() {
+  const st = tpState(), p = st.d && st.d.places.find(x => x.id === tpPlaceId), box = document.getElementById('tpPlaceBody');
+  if (!p) { box.innerHTML = pgEmpty('Ce lieu n’est plus au programme.'); return; }
+  document.getElementById('title').textContent = p.name;
+  const today = tpToday();
+  if (!tpSel || tpSel.slice(0, 7) !== tpMonth) tpSel = tpMonth === today.slice(0, 7) ? today : tpMonth + '-01';
+  const a = tpMonth.split('-').map(Number), first = new Date(a[0], a[1] - 1, 1), last = new Date(a[0], a[1], 0).getDate();
+  const days = new Set((p.shifts || []).map(s => +s.d));
+  let g = '<div class="tpcalh"><button type="button" class="tpmsel" id="tpMonthPick">' + pgEsc(tpMonthLabel(tpMonth).replace(/^./, c => c.toUpperCase())) + '<span class="tpcaret">▼</span></button>'
+    + '<button type="button" class="tpnav" id="tpPrevM" aria-label="Mois précédent">‹</button><button type="button" class="tpnav" id="tpNextM" aria-label="Mois suivant">›</button></div>'
+    + '<div class="tpgrid">' + ['L', 'M', 'M', 'J', 'V', 'S', 'D'].map(c => '<span class="tpwd">' + c + '</span>').join('');
+  for (let i = 0; i < (first.getDay() + 6) % 7; i++) g += '<span></span>';
+  for (let n = 1; n <= last; n++) {
+    const date = tpMonth + '-' + String(n).padStart(2, '0');
+    g += '<button type="button" class="tpd' + (days.has(pgDate(date).getDay()) ? ' on' : '') + (date === today ? ' today' : '') + (date === tpSel && date !== today ? ' sel' : '') + '" data-d="' + date + '">' + n + '</button>';
+  }
+  g += '</div><div class="tpdiv"></div>';
+  const xs = tpShiftsOn(st.d, tpSel).filter(x => x.p.id === p.id), past = tpSel < today;
+  if (!xs.length) g += '<div class="tpnone2">Les programmes ne sont pas encore disponibles</div>';
+  for (const x of xs) {
+    const list = st.regs[x.k] || [];
+    g += '<div class="tpslott">' + pgEsc(tpHm(x.s.s, x.s.e)) + '</div>';
+    for (let i = 0; i < (+x.s.n || 1); i++) {
+      g += list[i] ? '<button type="button" class="tpslot tpname" data-k="' + tpAttr(x.k) + '" data-n="' + tpAttr(list[i].n) + '">' + pgEsc(list[i].n) + '</button>'
+        : '<button type="button" class="tpslot' + (past ? ' past' : '') + '" data-k="' + tpAttr(x.k) + '">' + (past ? '—' : 'Choisir') + '</button>';
+    }
+  }
+  box.innerHTML = g;
+  box.querySelectorAll('.tpd').forEach(b => b.onclick = () => { tpSel = b.dataset.d; tpKeepPlace(); tpPlaceRender(); });
+  box.querySelectorAll('.tpslot').forEach(b => b.onclick = () => { if (b.dataset.n) tpTapName(b.dataset.k, b.dataset.n); else if (!b.classList.contains('past')) tpChoose(b.dataset.k); });
+  const shift = n => { const d = new Date(a[0], a[1] - 1 + n, 1); tpMonth = pgIso(d).slice(0, 7); tpSel = ''; tpKeepPlace(); tpPlaceRender(); };
+  document.getElementById('tpPrevM').onclick = () => shift(-1);
+  document.getElementById('tpNextM').onclick = () => shift(1);
+  document.getElementById('tpMonthPick').onclick = () => {
+    const ms = [], d = new Date(a[0], a[1] - 1, 1);
+    d.setMonth(d.getMonth() - 3);
+    for (let i = 0; i < 9; i++) { ms.push(pgIso(d).slice(0, 7)); d.setMonth(d.getMonth() + 1); }
+    tpChoice('Mois', ms.map(m => [m, tpMonthLabel(m).replace(/^./, c => c.toUpperCase())]), v => { if (v) { tpMonth = v; tpSel = ''; tpKeepPlace(); tpPlaceRender(); } });
+  };
+}
+function tpKeepPlace() { try { history.replaceState(Object.assign({}, history.state, { month: tpMonth, day: tpSel }), ''); } catch (e) {} }
+/* ---------- une absence ---------- */
+function tpOpenAbs(i) {
+  tpAbsEdit = i;
+  try { history.pushState({ pg: 3, scr: 'tpAbs', abs: i }, ''); } catch (e) {}
+  pgShow('tpAbs');
+  window.scrollTo(0, 0);
+}
+function tpAbsPaint() {
+  ['tpAbsFrom', 'tpAbsTo'].forEach(id => {
+    const inp = document.getElementById(id), box = inp.closest('.tpbox');
+    box.classList.toggle('has', !!inp.value);
+    box.querySelector('.tpbv').textContent = inp.value ? tbDay(inp.value) : '';
+  });
+  tpBar();
+}
+function tpAbsReady() { const f = document.getElementById('tpAbsFrom'), t = document.getElementById('tpAbsTo'); return !!(f && t && f.value && t.value); }
+function tpAbsRender() {
+  const my = tpMyDispo(), a = tpAbsEdit >= 0 && my.abs[tpAbsEdit] ? my.abs[tpAbsEdit] : { from: '', to: '', tp: true, notes: '' };
+  document.getElementById('tpAbsFrom').value = a.from || '';
+  document.getElementById('tpAbsTo').value = a.to || '';
+  document.getElementById('tpAbsTp').checked = !!a.tp;
+  document.getElementById('tpAbsNotes').value = a.notes || '';
+  document.getElementById('tpAbsDel').hidden = !(tpAbsEdit >= 0 && my.abs[tpAbsEdit]);
+  tpAbsPaint();
+}
+function tpAbsSave() {
+  const from = document.getElementById('tpAbsFrom').value, to = document.getElementById('tpAbsTo').value;
+  if (!from || !to) { toast('Choisis les deux dates : De et À.'); return; }
+  if (to < from) { toast('La date « À » est avant « De ».'); return; }
+  const my = tpMyDispo(), a = { from, to, tp: document.getElementById('tpAbsTp').checked, notes: document.getElementById('tpAbsNotes').value.trim().slice(0, 300) };
+  if (tpAbsEdit >= 0 && my.abs[tpAbsEdit]) my.abs[tpAbsEdit] = a; else my.abs.push(a);
+  my.abs.sort((x, y) => x.from.localeCompare(y.from));
+  tpSetDispo(my);
+  history.back();
+  setTimeout(tpSendDispo, 350);
+}
+document.getElementById('tpAbsFrom').onchange = tpAbsPaint;
+document.getElementById('tpAbsTo').onchange = tpAbsPaint;
+document.getElementById('tpAbsDel').onclick = () => {
+  const my = tpMyDispo();
+  if (!(tpAbsEdit >= 0 && my.abs[tpAbsEdit])) return;
+  tpChoice('Supprimer cette absence ?', [['del', 'Supprimer'], ['', 'Annuler']], v => {
+    if (v !== 'del') return;
+    my.abs.splice(tpAbsEdit, 1);
+    tpSetDispo(my);
+    history.back();
+    setTimeout(tpSendDispo, 350);
+  });
+};
+/* ---------- Évènements et Ménage ---------- */
+function evRender() {
+  const d = evmData(), box = document.getElementById('evBody'), today = tpToday();
+  const list = d ? d.ev.filter(e => (e[1] || e[0]) >= today).sort((a, b) => String(a[0]).localeCompare(String(b[0]))) : [];
+  if (!list.length) { box.innerHTML = pgEmpty(d ? 'Pas d’évènement à venir.' : 'Les évènements ne sont pas encore arrivés. Ils arrivent tout seuls dès que le responsable les envoie depuis Territoires.'); return; }
+  box.innerHTML = '<div class="evlist">' + list.map(e => '<div class="evcard"><span class="pico">' + EV_ICON + '</span><div class="evtxt"><div class="evdate">' + pgEsc(pgRange(e[0], e[1])) + '</div><div class="evtitle">' + pgEsc(e[2]) + '</div>' + (e[3] ? '<div class="evsub">' + pgEsc(e[3]) + '</div>' : '') + '</div></div>').join('') + '</div>';
+}
+function mnRender() {
+  const d = evmData(), box = document.getElementById('mnBody'), today = tpToday();
+  const list = d ? d.mn.filter(m => (m[1] || m[0]) >= today).sort((a, b) => String(a[0]).localeCompare(String(b[0]))) : [];
+  if (!list.length) { box.innerHTML = pgEmpty(d ? 'Pas de ménage prévu pour l’instant.' : 'Le programme du ménage n’est pas encore arrivé. Il arrive tout seul dès que le responsable l’envoie depuis Territoires.'); return; }
+  box.innerHTML = '<div class="evlist mnlist">' + list.map(m => '<div class="evcard"><span class="pico">' + MN_ICON + '</span><div class="evtxt"><div class="evdate">' + pgEsc(pgRange(m[0], m[1])) + '</div>'
+    + (m[2] || []).map(g => '<div class="mngrp">' + pgEsc(g) + '</div>').join('') + (m[3] ? '<div class="mntype">' + pgEsc(m[3]) + '</div>' : '') + '</div></div>').join('') + '</div>';
+}
+/* ---------- écrans et navigation (Programme → …, comme Réunions) ---------- */
+const TP_TITLES = { tpHome: 'Témoignage public', tpAbs: 'Absences', pgEv: 'Évènements', pgMn: 'Ménage' };
+['tpHome', 'tpPlace', 'tpAbs', 'pgEv', 'pgMn'].forEach(id => { NAV_SCREENS[id] = 'prog'; });
+const tpShowBase = show;
+show = function (id) {
+  tpShowBase(id);
+  if (TP_TITLES[id]) document.getElementById('title').textContent = TP_TITLES[id];
+  if (TP_TITLES[id] || id === 'tpPlace') document.getElementById('sub').textContent = '';
+  tpBar();
+  if (id !== 'tpHome' && id !== 'tpPlace' && id !== 'tpAbs') tpSheetClose();
+};
+const tpPgShowBase = pgShow;
+pgShow = function (id) {
+  tpPgShowBase(id);
+  if (id === 'tpHome') tpRender();
+  if (id === 'tpPlace') tpPlaceRender();
+  if (id === 'tpAbs') tpAbsRender();
+  if (id === 'pgEv') evRender();
+  if (id === 'pgMn') mnRender();
+};
+function tpGo(id) {
+  try { history.pushState({ pg: 2, scr: id }, ''); } catch (e) {}
+  if (id === 'tpHome') tpDay = '';
+  pgShow(id);
+  window.scrollTo(0, 0);
+  if (id === 'tpHome') pullTp(); else pullEvm();
+}
+document.getElementById('pgTp').onclick = () => tpGo('tpHome');
+document.getElementById('pgEvRow').onclick = () => tpGo('pgEv');
+document.getElementById('pgMnRow').onclick = () => tpGo('pgMn');
+/* l'onglet Programme : les évènements, le ménage et le témoignage public se mettent à jour (au plus toutes les 5 min) */
+let tpHomePull = 0;
+document.querySelector('#bnav [data-nav="prog"]').addEventListener('click', () => {
+  if (Date.now() - tpHomePull < 5 * 60 * 1000) return;
+  tpHomePull = Date.now();
+  setTimeout(pullEvm, 900);
+  setTimeout(pullTp, 1800);
+});
+document.querySelectorAll('#tpTabs [data-tt]').forEach(b => b.onclick = () => { tpTab = b.dataset.tt; tpRender(); window.scrollTo(0, 0); });
+document.getElementById('tpDate').onchange = e => { if (e.target.value) { tpDay = e.target.value; tpRender(); } };
+document.getElementById('tpSave').onclick = () => { if (pgOn() === 'tpAbs') tpAbsSave(); else tpSendDispo(); };
+/* glisser à gauche ou à droite sur Date et Tableau : jour suivant ou précédent */
+(function () {
+  const box = document.getElementById('tpBody');
+  let x0 = null, y0 = 0;
+  box.addEventListener('touchstart', e => { const t = e.touches[0]; x0 = t.clientX; y0 = t.clientY; }, { passive: true });
+  box.addEventListener('touchend', e => {
+    if (x0 === null) return;
+    const t = e.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0;
+    x0 = null;
+    if ((tpTab !== 'D' && tpTab !== 'T') || Math.abs(dx) < 80 || Math.abs(dy) > Math.abs(dx) * 0.6 || !tpData()) return;
+    if (tpTab === 'T' && e.target.closest && e.target.closest('.tpwrap') && document.querySelector('.tpwrap').scrollWidth > document.querySelector('.tpwrap').clientWidth) return;
+    const d = pgDate(tpDay || tpToday());
+    d.setDate(d.getDate() + (dx < 0 ? 1 : -1));
+    tpDay = pgIso(d);
+    tpRender();
+  }, { passive: true });
+})();
+/* le retour du téléphone ferme aussi la feuille « Recherche… » */
+window.addEventListener('popstate', tpSheetClose);
+setTimeout(pullEvm, 3500);
+setTimeout(pullTp, 4500);
+setInterval(() => { if (!document.hidden && /^(pgHome|pgEv|pgMn)$/.test(pgOn())) pullEvm(); }, 10 * 60 * 1000);
+setInterval(() => { if (!document.hidden && /^tp/.test(pgOn())) pullTp(); }, 2 * 60 * 1000);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) return;
+  const on = pgOn();
+  if (/^tp/.test(on)) pullTp();
+  if (/^(pgHome|pgEv|pgMn)$/.test(on)) pullEvm();
 });
 
 load();
