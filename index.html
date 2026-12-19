@@ -307,6 +307,18 @@ body.tbon .appbar { background:#141108; }
 .evsub { color:#e8e0cf; font-size:17px; letter-spacing:.3px; line-height:1.35; margin-top:3px; }
 .mngrp { color:#f1eadb; font-size:20px; font-weight:600; letter-spacing:.3px; padding-left:28px; margin-top:3px; line-height:1.3; }
 .mntype { color:#d9d1c1; font-size:16px; letter-spacing:.2px; margin-top:4px; line-height:1.35; }
+/* v47 — document en plein écran */
+#tbView.screen.on { position:fixed; inset:0; z-index:60; display:flex; flex-direction:column; padding:0; background:#787878; }
+.tbvbar { flex:none; display:flex; align-items:center; gap:10px; background:#16130a; min-height:69px; padding:max(8px, env(safe-area-inset-top)) 8px 8px 12px; }
+.tbvx { width:48px; height:48px; border:0; background:transparent; color:#ece4d6; display:flex; align-items:center; justify-content:center; flex:none; padding:0; }
+.tbvx[hidden] { visibility:hidden; display:flex; }
+.tbvx svg { width:27px; height:27px; }
+.tbvtitle { flex:1; min-width:0; color:#ece4d6; font-size:24px; letter-spacing:.3px; text-transform:uppercase; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+#tbView .tbpages { flex:1; min-height:0; overflow:auto; background:#787878; padding:76px 0 120px; touch-action:pan-x pan-y; -webkit-overflow-scrolling:touch; }
+#tbView .tbpages img { width:calc(var(--z, 1) * 100%); max-width:none; margin:0 0 12px; }
+.tbvpen { position:absolute; right:18px; bottom:calc(18px + env(safe-area-inset-bottom)); width:60px; height:60px; border-radius:18px; border:0; background:#eaddff; color:#21005d; box-shadow:0 3px 10px rgba(0,0,0,.35); display:flex; align-items:center; justify-content:center; z-index:2; }
+.tbvpen[hidden] { display:none; }
+.tbvpen svg { width:26px; height:26px; }
 </style>
 </head>
 <body>
@@ -431,7 +443,7 @@ body.tbon .appbar { background:#141108; }
   </div>
   <div class="tbbody" id="tbBody"></div>
 </section>
-<section class="screen" id="tbView"><div class="tbpages" id="tbPages"></div></section>
+<section class="screen" id="tbView"><div class="tbvbar"><button type="button" class="tbvx" id="tbvClose" aria-label="Fermer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5.5 5.5l13 13M18.5 5.5l-13 13"/></svg></button><div class="tbvtitle" id="tbvTitle"></div><button type="button" class="tbvx" id="tbvExt" aria-label="Ouvrir avec"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 13.5V19a1.5 1.5 0 0 1-1.5 1.5h-12A1.5 1.5 0 0 1 4 19V7A1.5 1.5 0 0 1 5.5 5.5H11"/><path d="M14.5 3.5h6v6M20.5 3.5l-9 9"/></svg></button></div><div class="tbpages" id="tbPages"></div><button type="button" class="tbvpen" id="tbvPen" aria-label="Ouvrir avec Drive ou un lecteur PDF"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 16.9V20h3.1l9.1-9.1-3.1-3.1zm2.3 1.6H5.5v-.8l7.6-7.6.8.8z"/><path d="M19.7 6.2l-1.9-1.9a1 1 0 0 0-1.4 0l-1.5 1.5 3.1 3.1 1.7-1.3a1 1 0 0 0 0-1.4z"/></svg></button></section>
 <section class="screen" id="tpHome">
   <div class="tptabs" id="tpTabs">
     <button type="button" data-tt="L"><span>Lieu</span></button>
@@ -5208,11 +5220,13 @@ async function tbSync(changed) {
     const data = tbData();
     if (data) {
       const ids = new Set(data.items.map(x => String(x.id)));
-      const have = new Set((await tbKeys()).map(String));
-      for (const id of have) if (!ids.has(id)) await tbDelDoc(id);
-      const missing = new Set(Array.from(ids).filter(id => !have.has(id)));
+      const have = new Set((await tbKeys()).map(String)), ver = tbVer();
+      for (const id of have) if (!ids.has(id)) { await tbDelDoc(id); delete ver[id]; }
+      try { localStorage.setItem('tab-ver', JSON.stringify(ver)); } catch (e) {}
+      const missing = new Map();
+      for (const x of data.items) { const id = String(x.id), u = +x.u || 0; if (!have.has(id) || (u && (+ver[id] || 0) !== u)) missing.set(id, u); }
       if (missing.size) got = await tbFetchDocs(missing);
-      if (missing.size) tbAsk(missing);
+      if (missing.size) tbAsk(new Set(missing.keys()));
     }
   } catch (e) {
   } finally {
@@ -5251,8 +5265,11 @@ async function tbFetchDocs(missing) {
         if (window.Territoires && Territoires.netGet) raw = String(Territoires.netGet(o.attachment.url) || '');
         else raw = await (await fetch(o.attachment.url)).text();
         const d = JSON.parse(raw);
-        if (d && d.t === 'doc' && String(d.id) === id && Array.isArray(d.pages) && d.pages.length) {
-          await tbPutDoc({ id, pages: d.pages, at: +d.at || 0 });
+        if (d && d.t === 'doc' && String(d.id) === id && Array.isArray(d.pages) && d.pages.length && (+d.at || 0) >= (missing.get(id) || 0)) {
+          await tbPutDoc({ id, pages: d.pages, at: +d.at || 0, pdf: typeof d.pdf === 'string' ? d.pdf : '' });
+          const ver = tbVer();
+          ver[id] = missing.get(id) || 0;
+          try { localStorage.setItem('tab-ver', JSON.stringify(ver)); } catch (e) {}
           missing.delete(id);
           got = true;
         }
@@ -5313,6 +5330,12 @@ async function tbViewRender() {
   try { d = await tbGetDoc(id); } catch (e) {}
   const n = d ? d.pages.length : 0;
   tbViewTitle = item ? item.title : 'Document';
+  tbViewDoc = d;
+  document.getElementById('tbvTitle').textContent = tbViewTitle;
+  tbZoom = 1;
+  document.getElementById('tbPages').style.setProperty('--z', 1);
+  document.getElementById('tbvPen').hidden = !d;
+  document.getElementById('tbvExt').hidden = !d;
   tbViewSub = (n > 1 ? n + ' pages' : '1 page') + ' · touche deux fois pour agrandir';
   if (pgOn() === 'tbView') {
     document.getElementById('title').textContent = tbViewTitle;
@@ -5323,11 +5346,6 @@ async function tbViewRender() {
   box.innerHTML = d ? d.pages.map(p => '<img alt="" src="' + p + '">').join('') : pgEmpty('Ce document n’est plus au tableau.');
 }
 document.querySelectorAll('#tbTabs [data-tb]').forEach(b => b.onclick = () => { tbTab = b.dataset.tb; tbRender(); window.scrollTo(0, 0); });
-(function () {
-  const box = document.getElementById('tbPages');
-  let last = 0;
-  box.addEventListener('click', () => { const t = Date.now(); if (t - last < 350) { box.classList.toggle('zoom'); last = 0; } else last = t; });
-})();
 document.body.classList.add('hasnav');
 document.querySelector('#bnav [data-nav="home"]').classList.add('on');
 setTimeout(pullProg, 1500);
@@ -5926,6 +5944,125 @@ document.addEventListener('visibilitychange', () => {
   if (/^(pgHome|pgEv|pgMn)$/.test(on)) pullEvm();
 });
 
+/* ===================== v47 — Tableau d'affichage : le document en plein écran =====================
+   Comme l'appli des proclamateurs : en haut ✕, le titre et ⧉ ; la page sur fond gris ; zoom à deux doigts (et deux
+   touchers) ; le stylo en bas à droite ouvre le document avec Drive, Acrobat… (Android : « Terminer l'action avec ».
+   iPhone : la feuille de partage). Le PDF d'origine s'il est arrivé avec le document, sinon un PDF fait avec ses pages. */
+let tbViewDoc = null, tbZoom = 1;
+function tbVer() { try { return JSON.parse(localStorage.getItem('tab-ver') || '{}') || {}; } catch (e) { return {}; } }
+function tbB64ToBytes(b64) { const bin = atob(b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
+function tbBytesToB64(u) { let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); }
+/* largeur, hauteur et couleurs d'un JPEG (en-tête SOF) */
+function tbJpegInfo(u) {
+  let p = 2;
+  while (p + 9 < u.length) {
+    if (u[p] !== 0xFF) { p++; continue; }
+    const mk = u[p + 1];
+    if (mk >= 0xC0 && mk <= 0xCF && mk !== 0xC4 && mk !== 0xC8 && mk !== 0xCC) return { w: (u[p + 7] << 8) | u[p + 8], h: (u[p + 5] << 8) | u[p + 6], c: u[p + 9] };
+    if (mk === 0xD8 || mk === 0x01 || (mk >= 0xD0 && mk <= 0xD7)) { p += 2; continue; }
+    p += 2 + ((u[p + 2] << 8) | u[p + 3]);
+  }
+  return { w: 1000, h: 1414, c: 3 };
+}
+/* un PDF avec une page par image (largeur A4) */
+function tbPdfFromPages(pages) {
+  const enc = new TextEncoder(), chunks = [], offs = [];
+  let len = 0;
+  const put = x => { const b = typeof x === 'string' ? enc.encode(x) : x; chunks.push(b); len += b.length; };
+  const obj = (i, body) => { offs[i] = len; put(i + ' 0 obj\n'); body(); put('\nendobj\n'); };
+  put('%PDF-1.4\n');
+  const n = pages.length, kids = [];
+  for (let k = 0; k < n; k++) kids.push((3 + 3 * k) + ' 0 R');
+  obj(1, () => put('<< /Type /Catalog /Pages 2 0 R >>'));
+  obj(2, () => put('<< /Type /Pages /Kids [' + kids.join(' ') + '] /Count ' + n + ' >>'));
+  pages.forEach((src, k) => {
+    const jpg = tbB64ToBytes(String(src).split(',')[1] || ''), im = tbJpegInfo(jpg);
+    const W = 595, H = Math.round(595 * im.h / im.w * 100) / 100, cs = im.c === 1 ? '/DeviceGray' : im.c === 4 ? '/DeviceCMYK' : '/DeviceRGB';
+    const content = 'q ' + W + ' 0 0 ' + H + ' 0 0 cm /Im0 Do Q';
+    obj(3 + 3 * k, () => put('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + W + ' ' + H + '] /Resources << /XObject << /Im0 ' + (4 + 3 * k) + ' 0 R >> >> /Contents ' + (5 + 3 * k) + ' 0 R >>'));
+    obj(4 + 3 * k, () => { put('<< /Type /XObject /Subtype /Image /Width ' + im.w + ' /Height ' + im.h + ' /ColorSpace ' + cs + ' /BitsPerComponent 8 /Filter /DCTDecode /Length ' + jpg.length + ' >>\nstream\n'); put(jpg); put('\nendstream'); });
+    obj(5 + 3 * k, () => put('<< /Length ' + content.length + ' >>\nstream\n' + content + '\nendstream'));
+  });
+  const total = 3 + 3 * n, xref = len;
+  let x = 'xref\n0 ' + total + '\n0000000000 65535 f \n';
+  for (let i = 1; i < total; i++) x += String(offs[i]).padStart(10, '0') + ' 00000 n \n';
+  put(x + 'trailer\n<< /Size ' + total + ' /Root 1 0 R >>\nstartxref\n' + xref + '\n%%EOF\n');
+  const out = new Uint8Array(len);
+  let p = 0;
+  chunks.forEach(c => { out.set(c, p); p += c.length; });
+  return out;
+}
+/* ouvrir avec Drive, Acrobat… */
+function tbOpenExt() {
+  const d = tbViewDoc;
+  if (!d || !d.pages || !d.pages.length) return;
+  const title = tbViewTitle || 'Document';
+  const name = (title.replace(/[\\/:*?"<>|#%]+/g, '-').replace(/\s+/g, ' ').trim().slice(0, 80) || 'Document') + '.pdf';
+  try {
+    let b64 = typeof d.pdf === 'string' ? d.pdf : '', bytes = null;
+    if (!b64) bytes = tbPdfFromPages(d.pages);
+    if (window.Territoires && typeof Territoires.openPdf === 'function') {
+      if (!b64) b64 = tbBytesToB64(bytes);
+      const r = String(Territoires.openPdf(name, b64) || '');
+      if (r.indexOf('err') === 0) toast('Pas d’appli pour ouvrir les PDF sur ce téléphone (Drive, Acrobat…).');
+      return;
+    }
+    if (!bytes) bytes = tbB64ToBytes(b64);
+    const file = new File([bytes], name, { type: 'application/pdf' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) { navigator.share({ files: [file], title }).catch(() => {}); return; }
+    const url = URL.createObjectURL(file), w = window.open(url, '_blank');
+    if (!w) location.href = url;
+  } catch (e) {
+    toast('Le document ne s’ouvre pas.');
+  }
+}
+/* le zoom : à deux doigts, ou deux touchers (le point touché reste sous le doigt) */
+function tbSetZoom(z, cx, cy) {
+  const box = document.getElementById('tbPages'), old = tbZoom;
+  z = Math.max(1, Math.min(5, z));
+  if (cx == null) { cx = box.clientWidth / 2; cy = box.clientHeight / 2; }
+  const ax = (box.scrollLeft + cx) / old, ay = (box.scrollTop + cy) / old;
+  tbZoom = z;
+  box.style.setProperty('--z', z);
+  box.scrollLeft = ax * z - cx;
+  box.scrollTop = ay * z - cy;
+}
+(function () {
+  const box = document.getElementById('tbPages');
+  let pz = null, last = 0, lx = 0, ly = 0;
+  const dist = (a, b) => Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) || 1;
+  box.addEventListener('touchstart', e => {
+    if (e.touches.length !== 2) return;
+    const [a, b] = e.touches, r = box.getBoundingClientRect();
+    pz = { d: dist(a, b), z: tbZoom, cx: (a.clientX + b.clientX) / 2 - r.left, cy: (a.clientY + b.clientY) / 2 - r.top, sx: box.scrollLeft, sy: box.scrollTop };
+    last = 0;
+  }, { passive: true });
+  box.addEventListener('touchmove', e => {
+    if (!pz || e.touches.length !== 2) return;
+    e.preventDefault();
+    const [a, b] = e.touches, r = box.getBoundingClientRect();
+    const z = Math.max(1, Math.min(5, pz.z * dist(a, b) / pz.d)), cx = (a.clientX + b.clientX) / 2 - r.left, cy = (a.clientY + b.clientY) / 2 - r.top;
+    tbZoom = z;
+    box.style.setProperty('--z', z);
+    box.scrollLeft = (pz.sx + pz.cx) * z / pz.z - cx;
+    box.scrollTop = (pz.sy + pz.cy) * z / pz.z - cy;
+  }, { passive: false });
+  box.addEventListener('touchend', e => { if (e.touches.length < 2) pz = null; }, { passive: true });
+  box.addEventListener('click', e => {
+    const t = Date.now(), r = box.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+    if (t - last < 350 && Math.abs(x - lx) < 40 && Math.abs(y - ly) < 40) { tbSetZoom(tbZoom > 1.05 ? 1 : 2.3, x, y); last = 0; }
+    else { last = t; lx = x; ly = y; }
+  });
+})();
+document.getElementById('tbvClose').onclick = () => { if (pgDepth()) history.back(); else pgShow('tbHome'); };
+document.getElementById('tbvExt').onclick = tbOpenExt;
+document.getElementById('tbvPen').onclick = tbOpenExt;
+const tbFsShowBase = show;
+show = function (id) {
+  tbFsShowBase(id);
+  document.body.classList.toggle('tbfs', id === 'tbView');
+  document.documentElement.classList.toggle('tbfs', id === 'tbView');
+};
 load();
 render();
 const apple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
