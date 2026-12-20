@@ -70,7 +70,8 @@ button, input, textarea { font-family:inherit; font-size:16px; }
 #blocBtn.on { background:var(--gold); color:#111; }
 .fsfloat { position:absolute; right:10px; top:10px; z-index:3; width:44px; height:44px; border:0; border-radius:22px; background:rgba(20,20,20,.82); display:flex; align-items:center; justify-content:center; padding:0; }
 body.fs .appbar { display:none !important; }
-body.fs #mapScreen .tabs { position:absolute; top:0; left:0; right:0; z-index:40; display:flex !important; padding-top:env(safe-area-inset-top); }
+body.fs #mapScreen .tabs { display:none !important; }
+body.fs #mapScreen::before { content:''; position:absolute; left:0; right:0; top:0; height:env(safe-area-inset-top); background:#000; z-index:41; pointer-events:none; }
 body.fs #mapScreen .done { display:none !important; }
 body.fs .planview.on, body.fs .mapwrap.on { position:absolute; inset:0; height:100%; width:100%; z-index:6; }
 body.fs .fondbar, body.fs .blocbar { position:absolute; left:8px; right:8px; z-index:40; display:flex !important; }
@@ -79,7 +80,7 @@ body.fs .fondbar { bottom:calc(62px + env(safe-area-inset-bottom)); }
 body.fs .planview { background:#000; }
 body.fs .planview img { background:#000; }
 body.fs .zoomfloat button, body.fs .sidebox button, body.fs .fsfloat { background:rgba(70,70,70,.92); color:#fff; box-shadow:0 0 0 1px #777; }
-body.fs .sidebox, body.fs .fsfloat { top:calc(58px + env(safe-area-inset-top)); }
+body.fs .sidebox, body.fs .fsfloat { top:calc(10px + env(safe-area-inset-top)); }
 body.fs .zoomfloat { left:max(16px, env(safe-area-inset-left)); bottom:calc(120px + env(safe-area-inset-bottom)); z-index:45; }
 .done { flex:none; display:block; width:calc(100% - 24px); margin:8px 12px 12px; position:relative; }
 .toast {
@@ -114,7 +115,7 @@ body.fs .zoomfloat { left:max(16px, env(safe-area-inset-left)); bottom:calc(120p
 .v3d.v3d-dark .v3d-note { color:#eee; background:rgba(0,0,0,.55); }
 #mapScreen.en3d .sidebox { display:none; }
 #mapScreen.en3d .blocbar button { opacity:.35; pointer-events:none; }
-body.fs .v3d-top { top:calc(58px + env(safe-area-inset-top)); }
+body.fs .v3d-top { top:calc(10px + env(safe-area-inset-top)); }
 body.fs .v3d-zoom { bottom:calc(118px + env(safe-area-inset-bottom)); }
 body.fs .v3d-note { bottom:calc(112px + env(safe-area-inset-bottom)); }
 /* v41 — Programme (comme l'appli des proclamateurs) et barre du bas */
@@ -328,7 +329,7 @@ body.tbon .appbar { background:#141108; }
 body.fs .msround { background:rgba(70,70,70,.92); color:#fff; box-shadow:0 0 0 1px #777; }
 .msearch.on .msround, .msround.busy, body.fs .msearch.on .msround, body.fs .msround.busy { background:var(--gold); color:#111; }
 #mapScreen.en3d .msearch { display:none; }
-body.fs .msearch { top:calc(58px + env(safe-area-inset-top)); }
+body.fs .msearch { top:calc(10px + env(safe-area-inset-top)); }
 /* v50 — itinéraire jusqu'à la rue trouvée (à pied, en voiture) */
 .msroute { position:absolute; top:66px; left:max(10px, env(safe-area-inset-left)); z-index:500; display:none; color:#1e88e5; }
 .msroute.on { display:flex; }
@@ -345,7 +346,11 @@ body.fs .msroute.act { background:#1e88e5; color:#fff; }
 #rtX { width:38px; padding:0; background:#3a3a3a; color:#fff; font-size:18px; }
 body.fs .rtbar { bottom:calc(124px + env(safe-area-inset-bottom)); }
 #mapScreen.en3d .msroute, #mapScreen.en3d .rtbar { display:none !important; }
-body.fs .msroute { top:calc(114px + env(safe-area-inset-top)); }
+body.fs .msroute { top:calc(66px + env(safe-area-inset-top)); }
+/* v53 : message Safari au milieu de l'écran (ne cache pas Standard, Blocs, Annuler) */
+.fstip { position:fixed; left:50%; top:50%; transform:translate(-50%,-50%); width:min(320px, 84vw); box-sizing:border-box; background:rgba(28,28,28,.95); color:#fff; padding:14px 16px; border-radius:12px; z-index:80; text-align:center; line-height:1.45; font-size:15px; display:none; pointer-events:none; box-shadow:0 6px 24px rgba(0,0,0,.45); }
+.fstip.on { display:block; }
+.fstip strong { color:var(--gold); font-weight:600; }
 </style>
 </head>
 <body>
@@ -762,6 +767,43 @@ function setFs(on) {
   if (reset) reset.click();
   setTimeout(() => { if (map) map.invalidateSize(); }, 60);
 }
+/* v53 — dans Safari, une page ne peut pas cacher la barre de Safari : on dit comment avoir le vrai plein écran */
+function fsTipSafari() {
+  if (!apple || alone) return;
+  let n = 0;
+  try { n = +localStorage.getItem('fs-astuce-safari') || 0; } catch (e) {}
+  if (n >= 3) return;
+  try { localStorage.setItem('fs-astuce-safari', String(n + 1)); } catch (e) {}
+  let t = document.getElementById('fsTip');
+  if (!t) {
+    t = document.createElement('div');
+    t.id = 'fsTip';
+    t.className = 'fstip';
+    document.body.appendChild(t);
+  }
+  t.innerHTML = 'Safari garde sa barre. Pour un vrai plein écran : touche <strong>Partager</strong>, puis <strong>Sur l’écran d’accueil</strong>, et ouvre Mes territoires avec l’icône.';
+  t.classList.add('on');
+  clearTimeout(fsTipSafari._t);
+  clearInterval(fsTipSafari._w);
+  fsTipSafari._t = setTimeout(fsTipHide, 7000);
+  /* il part aussi dès qu'on quitte le plein écran (même par le retour à la liste) */
+  fsTipSafari._w = setInterval(() => { if (!isFs()) fsTipHide(); }, 300);
+}
+function fsTipHide() {
+  const t = document.getElementById('fsTip');
+  if (t) t.classList.remove('on');
+  clearTimeout(fsTipSafari._t);
+  clearInterval(fsTipSafari._w);
+}
+(function () {
+  const set0 = setFs;
+  setFs = function (on) {
+    const was = isFs();
+    const r = set0.apply(this, arguments);
+    try { if (on && !was) fsTipSafari(); else if (!on) fsTipHide(); } catch (e) {}
+    return r;
+  };
+})();
 function wirePlan(box, stage) {
   let scale = 1, tx = 0, ty = 0;
   const pts = new Map();
@@ -6348,12 +6390,45 @@ function rtDblInit() {
   if (!map || map._rtDbl) return;
   map._rtDbl = true;
   try { map.doubleClickZoom.disable(); map.doubleClickZoom.enable = function () { return this; }; } catch (e) {}
-  map.on('dblclick', ev => {
-    if (!ev || !ev.latlng || !opened) return;
-    if (blocTool && typeof blocTool.on === 'function' && blocTool.on()) return;
-    rtSetDest({ lat: ev.latlng.lat, lon: ev.latlng.lng });
-    rtMenu();
-  });
+  map.on('dblclick', ev => { if (ev && ev.latlng) rtDblFire(ev.latlng); });
+  /* v53 — les deux appuis du doigt, reconnus directement (sur iPhone, la carte ne reçoit pas toujours le double-clic) */
+  const el = map.getContainer(), opt = { capture: true, passive: true };
+  let down = null, last = null;
+  el.addEventListener('touchstart', e => {
+    if (e.touches.length !== 1) { down = null; last = null; return; }
+    down = { x: e.touches[0].clientX, y: e.touches[0].clientY, at: Date.now() };
+  }, opt);
+  el.addEventListener('touchmove', e => {
+    if (!down) return;
+    const t = e.touches[0];
+    if (e.touches.length !== 1 || !t || Math.hypot(t.clientX - down.x, t.clientY - down.y) > 12) { down = null; last = null; }
+  }, opt);
+  el.addEventListener('touchcancel', () => { down = null; last = null; }, opt);
+  el.addEventListener('touchend', e => {
+    if (e.touches.length) { down = null; last = null; return; }
+    if (!down) return;
+    const t = e.changedTouches[0], now = Date.now();
+    const tap = t && now - down.at < 350 ? { x: t.clientX, y: t.clientY, at: now } : null;
+    down = null;
+    if (!tap) { last = null; return; }
+    if (last && tap.at - last.at < 400 && Math.hypot(tap.x - last.x, tap.y - last.y) < 32) {
+      last = null;
+      if (!opened || (blocTool && typeof blocTool.on === 'function' && blocTool.on())) return;
+      /* pas de « clic » après ce 2e appui : il fermerait tout de suite le choix qui s'ouvre */
+      if (e.cancelable) e.preventDefault();
+      const r = el.getBoundingClientRect();
+      rtDblFire(map.containerPointToLatLng([tap.x - r.left, tap.y - r.top]));
+    } else last = tap;
+  }, { capture: true, passive: false });
+}
+/* une seule fois pour un même double appui (double-clic de la carte et appuis du doigt arrivent parfois tous les deux) */
+let rtDblAt = 0;
+function rtDblFire(ll) {
+  if (!ll || !opened || Date.now() - rtDblAt < 700) return;
+  if (blocTool && typeof blocTool.on === 'function' && blocTool.on()) return;
+  rtDblAt = Date.now();
+  rtSetDest({ lat: ll.lat, lon: ll.lng });
+  rtMenu();
 }
 (function () {
   const open0 = openMap;
