@@ -319,6 +319,33 @@ body.tbon .appbar { background:#141108; }
 .tbvpen { position:absolute; right:18px; bottom:calc(18px + env(safe-area-inset-bottom)); width:60px; height:60px; border-radius:18px; border:0; background:#eaddff; color:#21005d; box-shadow:0 3px 10px rgba(0,0,0,.35); display:flex; align-items:center; justify-content:center; z-index:2; }
 .tbvpen[hidden] { display:none; }
 .tbvpen svg { width:26px; height:26px; }
+/* v48 — Carte : chercher une rue (seul le rond reste sur la carte) */
+.msearch { position:absolute; top:10px; left:max(10px, env(safe-area-inset-left)); z-index:500; display:flex; align-items:center; gap:8px; }
+.msearch.on { right:66px; }
+.msround { flex:none; width:46px; height:46px; min-height:0; border:0; border-radius:50%; padding:0; background:#fff; color:#222; display:flex; align-items:center; justify-content:center; box-shadow:0 1px 5px rgba(0,0,0,.28); touch-action:manipulation; }
+.msearch input { display:none; flex:1; min-width:0; height:46px; border:0; border-radius:23px; padding:0 16px; background:#fff; color:#222; font-size:16px; box-shadow:0 1px 5px rgba(0,0,0,.28); outline:none; }
+.msearch.on input { display:block; }
+body.fs .msround { background:rgba(70,70,70,.92); color:#fff; box-shadow:0 0 0 1px #777; }
+.msearch.on .msround, .msround.busy, body.fs .msearch.on .msround, body.fs .msround.busy { background:var(--gold); color:#111; }
+#mapScreen.en3d .msearch { display:none; }
+body.fs .msearch { top:calc(58px + env(safe-area-inset-top)); }
+/* v50 — itinéraire jusqu'à la rue trouvée (à pied, en voiture) */
+.msroute { position:absolute; top:66px; left:max(10px, env(safe-area-inset-left)); z-index:500; display:none; color:#1e88e5; }
+.msroute.on { display:flex; }
+.msroute.act { background:#1e88e5; color:#fff; }
+body.fs .msroute { background:rgba(70,70,70,.92); color:#8cc4ff; box-shadow:0 0 0 1px #777; }
+body.fs .msroute.act { background:#1e88e5; color:#fff; }
+.msroute.busy, body.fs .msroute.busy { background:var(--gold); color:#111; }
+.rtbar { position:absolute; left:10px; right:10px; bottom:34px; z-index:500; display:none; align-items:center; gap:8px; padding:8px 8px 8px 14px; border-radius:14px; background:rgba(20,20,20,.92); color:#fff; font-size:15px; box-shadow:0 2px 8px rgba(0,0,0,.35); }
+.rtbar.on { display:flex; }
+.rtbar span { flex:1; min-width:0; line-height:1.3; }
+.rtbar button { flex:none; min-height:0; height:38px; border:0; border-radius:19px; padding:0 14px; font-weight:600; }
+.rtbar button[hidden] { display:none; }
+#rtGo { background:var(--gold); color:#111; }
+#rtX { width:38px; padding:0; background:#3a3a3a; color:#fff; font-size:18px; }
+body.fs .rtbar { bottom:calc(124px + env(safe-area-inset-bottom)); }
+#mapScreen.en3d .msroute, #mapScreen.en3d .rtbar { display:none !important; }
+body.fs .msroute { top:calc(114px + env(safe-area-inset-top)); }
 </style>
 </head>
 <body>
@@ -398,6 +425,9 @@ body.tbon .appbar { background:#141108; }
   <div id="planBox" class="planview"></div>
   <div id="mapWrap" class="mapwrap">
     <div id="map"></div>
+    <div class="msearch" id="mSearch"><button type="button" class="msround" id="mSearchBtn" aria-label="Chercher une rue" title="Chercher une rue"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg></button><input id="mSearchQ" placeholder="Rue, quartier, ville" enterkeyhint="search" autocomplete="off"></div>
+    <button type="button" class="msround msroute" id="mRouteBtn" aria-label="Itinéraire" title="Itinéraire"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.6 21.4 12 12 21.4 2.6 12z"/><path d="M9.2 14.6v-2.4a1.6 1.6 0 0 1 1.6-1.6h4.4"/><path d="M13.4 8.4l2 2.2-2 2.2"/></svg></button>
+    <div class="rtbar" id="rtBar"><span id="rtTxt"></span><button type="button" id="rtGo" hidden>Guidage</button><button type="button" id="rtX" aria-label="Effacer l’itinéraire">✕</button></div>
     <div class="sidebox">
       <button type="button" id="zMapIn" aria-label="Zoom plus">+</button>
       <button type="button" id="zMapOut" aria-label="Zoom moins">−</button>
@@ -6063,6 +6093,298 @@ show = function (id) {
   document.body.classList.toggle('tbfs', id === 'tbView');
   document.documentElement.classList.toggle('tbfs', id === 'tbView');
 };
+/* ===================== v48 — Carte : chercher une rue =====================
+   Comme la Carte de Territoires : sur la carte, il n'y a que le rond (la loupe), pour ne pas cacher la carte.
+   On touche le rond, la barre sort ; on écrit la rue, Entrée (ou le rond) : la carte va sur la rue, la barre
+   rentre et le rond reste. Les rues autour de la carte passent d'abord ; le même nom ailleurs, seulement s'il
+   n'y en a pas autour. Toucher ailleurs referme la barre (le texte reste pour la fois suivante). */
+function msGeo(q, box, bounded) {
+  return new Promise((resolve, reject) => {
+    const cb = 'msgeo_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
+    const s = document.createElement('script');
+    let over = false;
+    const timer = setTimeout(() => { done(); reject(new Error('timeout')); }, 12000);
+    function done() {
+      over = true;
+      clearTimeout(timer);
+      window[cb] = function () {};
+      setTimeout(() => { try { delete window[cb]; } catch (e) {} }, 60000);
+      s.remove();
+    }
+    window[cb] = data => { if (over) return; done(); resolve(Array.isArray(data) ? data : []); };
+    s.onerror = () => { if (over) return; done(); reject(new Error('net')); };
+    s.src = 'https://nominatim.openstreetmap.org/search?format=json&limit=1&accept-language=fr&polygon_geojson=1&polygon_threshold=0.00002&namedetails=1&json_callback=' + cb
+      + (box ? '&viewbox=' + box.join(',') + (bounded ? '&bounded=1' : '') : '') + '&q=' + encodeURIComponent(q);
+    document.body.appendChild(s);
+  });
+}
+/* v49 — la rue trouvée en rouge pendant 5 secondes (rue, boulevard, place… : son tracé ; un lieu ponctuel : un rond).
+   Nominatim donne le tracé tout de suite ; pour une rue coupée en plusieurs morceaux dans OpenStreetMap (souvent les
+   boulevards), les morceaux du même nom qui se touchent sont ajoutés s'ils arrivent pendant ces 5 secondes
+   (et les 5 secondes repartent). Une rue du même nom ailleurs (autre commune) n'est pas prise. */
+let msHi = null, msHiT = 0, msSeq = 0;
+const MS_RED = { color: '#e53935', weight: 6, opacity: .95, interactive: false, lineCap: 'round', lineJoin: 'round' };
+function msHiClear() {
+  clearTimeout(msHiT);
+  if (msHi && map) map.removeLayer(msHi);
+  msHi = null;
+}
+function msHiShow(layers) {
+  msHiClear();
+  if (!map || !layers.length) return;
+  msHi = L.layerGroup(layers).addTo(map);
+  msHiT = setTimeout(msHiClear, 5000);
+}
+function msShape(r) {
+  const g = r.geojson, ll = c => [+c[1], +c[0]], out = [], line = Object.assign({}, MS_RED), area = Object.assign({ fill: false }, MS_RED);
+  if (g && g.type === 'LineString') out.push(L.polyline(g.coordinates.map(ll), line));
+  else if (g && g.type === 'MultiLineString') g.coordinates.forEach(l => out.push(L.polyline(l.map(ll), line)));
+  else if (g && g.type === 'Polygon') out.push(L.polygon(g.coordinates.map(x => x.map(ll)), area));
+  else if (g && g.type === 'MultiPolygon') g.coordinates.forEach(p => out.push(L.polygon(p.map(x => x.map(ll)), area)));
+  else if (isFinite(+r.lat) && isFinite(+r.lon)) out.push(L.circleMarker([+r.lat, +r.lon], Object.assign({ radius: 11, fill: false }, MS_RED)));
+  return out;
+}
+/* les morceaux de la même rue qui se touchent (à 25 m près), en partant du morceau trouvé */
+function msJoin(ways, seedId, lat, lng) {
+  if (!ways.length) return [];
+  const kx = Math.cos(lat * Math.PI / 180) * 111320, ky = 111320;
+  const near = (a, b) => {
+    for (const p of a.pts) for (const q of b.pts) {
+      const dx = (p[1] - q[1]) * kx, dy = (p[0] - q[0]) * ky;
+      if (dx * dx + dy * dy < 625) return true;
+    }
+    return false;
+  };
+  let seed = ways.find(w => w.id === seedId), best = Infinity;
+  if (!seed) ways.forEach(w => w.pts.forEach(p => { const dx = (p[1] - lng) * kx, dy = (p[0] - lat) * ky; if (dx * dx + dy * dy < best) { best = dx * dx + dy * dy; seed = w; } }));
+  const keep = [seed], rest = ways.filter(w => w !== seed);
+  for (let grew = true; grew;) {
+    grew = false;
+    for (let i = rest.length - 1; i >= 0; i--) if (keep.some(w => near(w, rest[i]))) { keep.push(rest.splice(i, 1)[0]); grew = true; }
+  }
+  return keep;
+}
+async function msStreet(r, seq, until) {
+  const name = String((r.namedetails && r.namedetails.name) || String(r.display_name || '').split(',')[0]).trim();
+  const lat = +r.lat, lng = +r.lon, bb = (r.boundingbox || []).map(Number);
+  if (!name || !isFinite(lat) || !isFinite(lng)) return null;
+  let rad = 1200;
+  if (bb.length === 4 && bb.every(isFinite)) rad = Math.min(2500, Math.max(1200, 400 + Math.hypot((bb[1] - bb[0]) * 111320, (bb[3] - bb[2]) * 111320 * Math.cos(lat * Math.PI / 180))));
+  const q = '[out:json][timeout:8];way(around:' + Math.round(rad) + ',' + lat.toFixed(6) + ',' + lng.toFixed(6) + ')["highway"]["name"="'
+    + name.replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"];out geom;';
+  for (const url of V3D_OVERPASS) {
+    const left = until - Date.now();
+    if (seq !== msSeq || left < 300) return null;
+    try {
+      const j = JSON.parse(await v3dGet(url + '?data=' + encodeURIComponent(q), left));
+      const ways = (j.elements || []).filter(e => e.type === 'way' && Array.isArray(e.geometry) && e.geometry.length >= 2)
+        .map(e => ({ id: e.id, pts: e.geometry.map(p => [+p.lat, +p.lon]).filter(p => isFinite(p[0]) && isFinite(p[1])) }))
+        .filter(w => w.pts.length >= 2);
+      return msJoin(ways, r.osm_type === 'way' ? +r.osm_id : null, lat, lng);
+    } catch (e) {}
+  }
+  return null;
+}
+async function msHilite(r, seq) {
+  if (!map || seq !== msSeq) return;
+  msHiShow(msShape(r));
+  if (r.class !== 'highway' || r.osm_type !== 'way') return;
+  const shown = msHi, t0 = Date.now();
+  const ways = await msStreet(r, seq, t0 + 4500);
+  /* toujours la même recherche, rouge encore affiché, et vraiment plus de morceaux */
+  if (!ways || ways.length < 2 || seq !== msSeq || msHi !== shown || !map) return;
+  msHiShow(ways.map(w => L.polyline(w.pts, MS_RED)));
+  const b = L.latLngBounds([].concat(...ways.map(w => w.pts)));
+  if (map.getContainer().clientWidth && !map.getBounds().contains(b)) map.fitBounds(b, { padding: [40, 40], maxZoom: map.getZoom() });
+}
+/* v50 — Itinéraire jusqu'à la rue trouvée avec la loupe : à pied ou en voiture.
+   Après une recherche, un 2e rond (Itinéraire) apparaît sous la loupe. On choisit À pied ou En voiture : la position
+   du proclamateur est demandée (Android : l'appli demande le droit la première fois), le trajet est calculé par les
+   serveurs d'itinéraires d'OpenStreetMap (routing.openstreetmap.de) et tracé en bleu, avec la distance et le temps.
+   Le point bleu suit le proclamateur tant que le trajet est affiché (et que la carte est à l'écran).
+   « Guidage » ouvre le même trajet dans Google Maps (Plans sur iPhone). ✕ efface le trajet. */
+let rtDest = null, rtTerr = null, rtMode = null, rtLayer = null, rtDot = null, rtWatch = null, rtSeq = 0;
+const RT_MODES = { foot: { label: 'À pied', icon: '🚶', osrm: 'routed-foot/route/v1/foot/', g: 'walking', a: 'w' },
+                   car: { label: 'En voiture', icon: '🚗', osrm: 'routed-car/route/v1/driving/', g: 'driving', a: 'd' } };
+function rtKm(d) { return d < 1000 ? Math.max(10, Math.round(d / 10) * 10) + ' m' : (d / 1000).toFixed(d < 10000 ? 1 : 0).replace('.', ',') + ' km'; }
+function rtMin(s) { const m = Math.max(1, Math.round(s / 60)); return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + String(m % 60).padStart(2, '0'); }
+function rtVisible() {
+  return !document.hidden && document.getElementById('mapScreen').classList.contains('on') && document.getElementById('mapWrap').classList.contains('on');
+}
+function rtWatchOff() {
+  if (rtWatch != null) { try { navigator.geolocation.clearWatch(rtWatch); } catch (e) {} }
+  rtWatch = null;
+}
+function rtWatchOn() {
+  if (rtWatch != null || !rtDot || !navigator.geolocation || !rtVisible()) return;
+  try {
+    rtWatch = navigator.geolocation.watchPosition(p => { if (rtDot) rtDot.setLatLng([p.coords.latitude, p.coords.longitude]); }, () => {},
+      { enableHighAccuracy: true, maximumAge: 5000, timeout: 60000 });
+  } catch (e) { rtWatch = null; }
+}
+function rtBar(text, done) {
+  document.getElementById('rtTxt').textContent = text;
+  document.getElementById('rtGo').hidden = !done;
+  document.getElementById('rtBar').classList.add('on');
+}
+/* efface le trajet ; keep : la rue trouvée reste (on peut choisir un autre trajet) */
+function rtClear(keep) {
+  rtSeq++;
+  rtWatchOff();
+  if (rtLayer && map) map.removeLayer(rtLayer);
+  if (rtDot && map) map.removeLayer(rtDot);
+  rtLayer = null; rtDot = null; rtMode = null;
+  document.getElementById('rtBar').classList.remove('on');
+  const b = document.getElementById('mRouteBtn');
+  b.classList.remove('act', 'busy');
+  if (!keep) { rtDest = null; rtTerr = null; b.classList.remove('on'); }
+}
+function rtSetDest(r) {
+  rtClear(false);
+  if (!isFinite(+r.lat) || !isFinite(+r.lon)) return;
+  rtDest = { lat: +r.lat, lng: +r.lon };
+  rtTerr = opened;
+  document.getElementById('mRouteBtn').classList.add('on');
+}
+function rtPos() {
+  return new Promise((ok, ko) => {
+    if (!navigator.geolocation) { ko({ code: 2 }); return; }
+    navigator.geolocation.getCurrentPosition(ok, ko, { enableHighAccuracy: true, timeout: 20000, maximumAge: 30000 });
+  });
+}
+async function rtRoute(mode, a, b) {
+  const url = 'https://routing.openstreetmap.de/' + RT_MODES[mode].osrm + a[1].toFixed(6) + ',' + a[0].toFixed(6) + ';'
+    + b[1].toFixed(6) + ',' + b[0].toFixed(6) + '?overview=full&geometries=geojson';
+  const j = JSON.parse(await v3dGet(url, 20000));
+  const r = j && j.code === 'Ok' && Array.isArray(j.routes) && j.routes[0];
+  if (!r || !r.geometry || !Array.isArray(r.geometry.coordinates) || r.geometry.coordinates.length < 2) throw new Error('route');
+  return { pts: r.geometry.coordinates.map(c => [+c[1], +c[0]]).filter(p => isFinite(p[0]) && isFinite(p[1])), distance: +r.distance || 0, duration: +r.duration || 0 };
+}
+async function rtGo(mode) {
+  if (!rtDest || !map || !RT_MODES[mode]) return;
+  rtClear(true);
+  const seq = rtSeq, M = RT_MODES[mode], btn = document.getElementById('mRouteBtn');
+  rtMode = mode;
+  btn.classList.add('busy');
+  rtBar(M.icon + ' Recherche de ta position…', false);
+  let pos = null;
+  try { pos = await rtPos(); } catch (e) {
+    if (seq !== rtSeq) return;
+    btn.classList.remove('busy');
+    rtBar(e && e.code === 1 ? 'Position refusée : autorise la position pour Mes territoires.' : 'Position introuvable : active la localisation (GPS).', true);
+    return;
+  }
+  if (seq !== rtSeq) return;
+  const from = [pos.coords.latitude, pos.coords.longitude];
+  if (pos.coords.accuracy > 1000) toast('Position approximative : autorise la position exacte pour un trajet précis.');
+  rtBar(M.icon + ' Calcul de l’itinéraire…', false);
+  let r = null;
+  try { r = await rtRoute(mode, from, [rtDest.lat, rtDest.lng]); } catch (e) { r = null; }
+  if (seq !== rtSeq || !map) return;
+  btn.classList.remove('busy');
+  if (!r || r.pts.length < 2) { rtBar('Itinéraire introuvable (pas de réseau ?).', true); return; }
+  const line = { interactive: false, lineCap: 'round', lineJoin: 'round' };
+  rtLayer = L.featureGroup([
+    L.polyline(r.pts, Object.assign({ color: '#ffffff', weight: 9, opacity: .9 }, line)),
+    L.polyline(r.pts, Object.assign({ color: '#1e88e5', weight: 5, opacity: 1 }, line)),
+    L.circleMarker([rtDest.lat, rtDest.lng], { radius: 7, color: '#fff', weight: 3, fillColor: '#e53935', fillOpacity: 1, interactive: false })
+  ]).addTo(map);
+  rtDot = L.circleMarker(from, { radius: 8, color: '#fff', weight: 3, fillColor: '#1e88e5', fillOpacity: 1, interactive: false }).addTo(map);
+  btn.classList.add('act');
+  try {
+    if (map.getContainer().clientWidth) map.fitBounds(rtLayer.getBounds().extend(from), { paddingTopLeft: [60, 70], paddingBottomRight: [60, 90], maxZoom: 18 });
+  } catch (e) {}
+  rtBar(M.icon + ' ' + M.label + ' · ' + rtKm(r.distance) + ' · ' + rtMin(r.duration), true);
+  rtWatchOn();
+}
+/* Guidage : le même trajet dans Google Maps (Plans sur iPhone), depuis la position */
+function rtGuide() {
+  if (!rtDest) return;
+  const M = RT_MODES[rtMode] || RT_MODES.foot, ll = rtDest.lat.toFixed(6) + ',' + rtDest.lng.toFixed(6);
+  const g = 'https://www.google.com/maps/dir/?api=1&destination=' + ll + '&travelmode=' + M.g;
+  if (window.Territoires && typeof Territoires.openUrl === 'function') {
+    let res = '';
+    try { res = String(Territoires.openUrl(g) || ''); } catch (e) { res = 'err:'; }
+    if (res !== 'ok') toast('Google Maps ne s’ouvre pas sur ce téléphone.');
+    return;
+  }
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const url = ios ? 'https://maps.apple.com/?daddr=' + ll + '&dirflg=' + M.a : g;
+  const w = window.open(url, '_blank');
+  if (!w) location.href = url;
+}
+function rtMenu() {
+  if (!rtDest) return;
+  const box = document.getElementById('sheetBox');
+  box.innerHTML = Object.keys(RT_MODES).map(k => '<button type="button" data-rt="' + k + '">' + (rtLayer && rtMode === k ? '✓ ' : '')
+    + RT_MODES[k].icon + ' ' + RT_MODES[k].label + '</button>').join('')
+    + (rtLayer ? '<button type="button" data-rt="x">Effacer l’itinéraire</button>' : '');
+  box.querySelectorAll('button').forEach(b => b.onclick = () => {
+    document.getElementById('sheet').classList.remove('on');
+    if (b.dataset.rt === 'x') rtClear(true); else rtGo(b.dataset.rt);
+  });
+  document.getElementById('sheet').classList.add('on');
+}
+(function () {
+  document.getElementById('mRouteBtn').onclick = rtMenu;
+  document.getElementById('rtGo').onclick = rtGuide;
+  document.getElementById('rtX').onclick = () => rtClear(true);
+  /* un autre territoire ouvert : plus de trajet ni de rue ; carte cachée ou appli en arrière-plan : le point ne suit plus */
+  const look = () => {
+    if (rtDest && document.getElementById('mapScreen').classList.contains('on') && (opened ? rowKey(opened) : '') !== (rtTerr ? rowKey(rtTerr) : '')) { rtClear(false); return; }
+    if (rtVisible()) rtWatchOn(); else rtWatchOff();
+  };
+  const obs = new MutationObserver(look);
+  obs.observe(document.getElementById('mapScreen'), { attributes: true, attributeFilter: ['class'] });
+  obs.observe(document.getElementById('mapWrap'), { attributes: true, attributeFilter: ['class'] });
+  document.addEventListener('visibilitychange', look);
+})();
+async function msFind(q) {
+  if (!map) return;
+  const seq = ++msSeq;
+  msHiClear();
+  rtClear(false);
+  const btn = document.getElementById('mSearchBtn');
+  const c = map.getCenter();
+  const box = [c.lng - 0.2, c.lat + 0.13, c.lng + 0.2, c.lat - 0.13].map(v => +v.toFixed(5));
+  btn.classList.add('busy');
+  let r = null;
+  try {
+    r = (await msGeo(q, box, true))[0] || (await msGeo(q, box, false))[0] || null;
+  } catch (e) {
+    toast('Pas de réseau : la recherche a besoin d’internet.');
+    return;
+  } finally {
+    btn.classList.remove('busy');
+  }
+  if (!r) { toast('Rue introuvable. Essaie avec le nom de la ville.'); return; }
+  if (!map || !map.getContainer().clientWidth) return;
+  const bb = (r.boundingbox || []).map(Number);
+  if (bb.length === 4 && bb.every(isFinite) && bb[1] - bb[0] < 0.3 && bb[3] - bb[2] < 0.3) {
+    map.fitBounds([[bb[0], bb[2]], [bb[1], bb[3]]], { padding: [40, 40], maxZoom: 18 });
+  } else if (isFinite(+r.lat) && isFinite(+r.lon)) {
+    map.setView([+r.lat, +r.lon], 16);
+  }
+  rtSetDest(r);
+  msHilite(r, seq).catch(() => {});
+}
+(function () {
+  const wrap = document.getElementById('mSearch'), q = document.getElementById('mSearchQ'), btn = document.getElementById('mSearchBtn');
+  const shut = () => wrap.classList.remove('on');
+  const go = () => { const v = q.value.trim(); shut(); q.blur(); if (v) msFind(v); };
+  /* barre ouverte : toucher le rond ne lui retire pas le curseur (le rond cherche) */
+  const keep = e => { if (wrap.classList.contains('on')) e.preventDefault(); };
+  btn.addEventListener('pointerdown', keep);
+  btn.addEventListener('mousedown', keep);
+  btn.onclick = () => {
+    if (wrap.classList.contains('on')) { go(); return; }
+    wrap.classList.add('on');
+    q.focus();
+    try { q.select(); } catch (e) {}
+  };
+  q.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); go(); } });
+  q.addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== q) shut(); }, 200));
+})();
 load();
 render();
 const apple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
