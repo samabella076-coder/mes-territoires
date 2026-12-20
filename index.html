@@ -6341,6 +6341,25 @@ function rtMenu() {
   obs.observe(document.getElementById('mapWrap'), { attributes: true, attributeFilter: ['class'] });
   document.addEventListener('visibilitychange', look);
 })();
+/* v52 — Deux appuis rapides sur une rue de la carte : l'itinéraire jusqu'à cet endroit, à pied ou en voiture (le même
+   choix qu'après une recherche). Le double appui ne zoome plus la carte : zoom avec deux doigts, ou + et −.
+   Pendant le tracé des blocs, le double appui ne fait rien de plus qu'avant. */
+function rtDblInit() {
+  if (!map || map._rtDbl) return;
+  map._rtDbl = true;
+  try { map.doubleClickZoom.disable(); map.doubleClickZoom.enable = function () { return this; }; } catch (e) {}
+  map.on('dblclick', ev => {
+    if (!ev || !ev.latlng || !opened) return;
+    if (blocTool && typeof blocTool.on === 'function' && blocTool.on()) return;
+    rtSetDest({ lat: ev.latlng.lat, lon: ev.latlng.lng });
+    rtMenu();
+  });
+}
+(function () {
+  const open0 = openMap;
+  openMap = function () { const r = open0.apply(this, arguments); try { rtDblInit(); } catch (e) {} return r; };
+  try { rtDblInit(); } catch (e) {}
+})();
 async function msFind(q) {
   if (!map) return;
   const seq = ++msSeq;
