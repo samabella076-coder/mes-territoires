@@ -538,16 +538,40 @@ function relayGroups(topic) {
   if (topic === ASK) return [[[RELAYS[0], ASK_NTFY]], RELAYS.slice(1).map(b => [b, ASK])];
   return [RELAYS.map(b => [b, topic])];
 }
-async function relayPost(base, topic, body, title) {
-  const url = base + topic;
+/* réseau sans figer l'écran : fetch d'abord, le pont Java seulement si fetch ne passe pas sur ce téléphone */
+async function relayGetText(url) {
+  const t0 = Date.now();
   try {
-    if (window.Territoires && Territoires.netPost) {
-      const res = String(Territoires.netPost(url, body, title) || '');
-      return res.indexOf('err') === 0 ? res : '';
-    }
-    const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain', 'Title': title }, body });
-    return res.ok ? '' : 'err:' + res.status;
-  } catch (e) { return (e && e.message) ? e.message : 'err:0'; }
+    const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+    const tm = ctl ? setTimeout(() => ctl.abort(), 15000) : 0;
+    const r = await fetch(url, ctl ? { signal: ctl.signal, cache: 'no-store' } : { cache: 'no-store' });
+    const text = r.ok ? await r.text() : 'err:' + r.status;
+    if (tm) clearTimeout(tm);
+    return text;
+  } catch (e) {
+    if (e && e.name === 'AbortError') return 'err:Timeout';
+    if (!(window.Territoires && typeof Territoires.netGet === 'function') || Date.now() - t0 > 4000) return 'err:' + ((e && e.message) || '0');
+  }
+  try { return String(Territoires.netGet(url) || ''); } catch (e) { return 'err:0'; }
+}
+async function relayPostText(url, body, title) {
+  const t0 = Date.now();
+  try {
+    const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+    const tm = ctl ? setTimeout(() => ctl.abort(), 20000) : 0;
+    const opt = { method: 'POST', headers: { 'Content-Type': 'text/plain', 'Title': title }, body };
+    if (ctl) opt.signal = ctl.signal;
+    const r = await fetch(url, opt);
+    if (tm) clearTimeout(tm);
+    return r.ok ? '' : 'err:' + r.status;
+  } catch (e) {
+    if (e && e.name === 'AbortError') return 'err:Timeout';
+    if (!(window.Territoires && typeof Territoires.netPost === 'function') || Date.now() - t0 > 4000) return (e && e.message) ? e.message : 'err:0';
+  }
+  try { const res = String(Territoires.netPost(url, body, title) || ''); return res.indexOf('err') === 0 ? res : ''; } catch (e) { return 'err:0'; }
+}
+async function relayPost(base, topic, body, title) {
+  return relayPostText(base + topic, body, title);
 }
 async function ntfySend(topic, obj) {
   const body = JSON.stringify(obj);
@@ -577,17 +601,8 @@ async function ntfyRead(topic, skip) {
   let ok = false, last = 'err:0';
   for (const [base, t] of [].concat(...relayGroups(topic))) {
     const url = base + t + '/json?poll=1&since=all';
-    let text = '';
-    try {
-      if (window.Territoires && Territoires.netGet) {
-        text = String(Territoires.netGet(url) || '');
-        if (text.indexOf('err:') === 0) { last = text; continue; }
-      } else {
-        const res = await fetch(url);
-        if (!res.ok) { last = 'err:' + res.status; continue; }
-        text = await res.text();
-      }
-    } catch (e) { last = (e && e.message) ? e.message : 'err'; continue; }
+    const text = await relayGetText(url);
+    if (text.indexOf('err:') === 0) { last = text; continue; }
     ok = true;
     for (const line of text.split('\n')) {
       if (!line.trim()) continue;
@@ -599,9 +614,7 @@ async function ntfyRead(topic, skip) {
       try { data = JSON.parse(o.message); } catch (e) {}
       if ((!data || !data.t) && o.attachment && o.attachment.url) {
         try {
-          let raw = '';
-          if (window.Territoires && Territoires.netGet) raw = String(Territoires.netGet(o.attachment.url) || '');
-          else raw = await (await fetch(o.attachment.url)).text();
+          const raw = await relayGetText(o.attachment.url);
           if (raw.indexOf('err:') !== 0) data = JSON.parse(raw);
         } catch (e) {}
       }
@@ -5271,17 +5284,8 @@ async function tbFetchDocs(missing) {
   let got = false;
   for (const [base, t] of [].concat(...relayGroups(tbDocTopic()))) {
     if (!missing.size) break;
-    let text = '';
-    try {
-      if (window.Territoires && Territoires.netGet) {
-        text = String(Territoires.netGet(base + t + '/json?poll=1&since=all') || '');
-        if (text.indexOf('err:') === 0) continue;
-      } else {
-        const r = await fetch(base + t + '/json?poll=1&since=all');
-        if (!r.ok) continue;
-        text = await r.text();
-      }
-    } catch (e) { continue; }
+    const text = await relayGetText(base + t + '/json?poll=1&since=all');
+    if (text.indexOf('err:') === 0) continue;
     const lines = text.split('\n').filter(l => l.trim()).reverse();
     for (const line of lines) {
       if (!missing.size) break;
@@ -5291,9 +5295,7 @@ async function tbFetchDocs(missing) {
       const id = String(o.attachment.name || '').replace(/\.json$/i, '');
       if (!missing.has(id) || (o.attachment.expires && o.attachment.expires * 1000 < Date.now())) continue;
       try {
-        let raw = '';
-        if (window.Territoires && Territoires.netGet) raw = String(Territoires.netGet(o.attachment.url) || '');
-        else raw = await (await fetch(o.attachment.url)).text();
+        const raw = await relayGetText(o.attachment.url);
         const d = JSON.parse(raw);
         if (d && d.t === 'doc' && String(d.id) === id && Array.isArray(d.pages) && d.pages.length && (+d.at || 0) >= (missing.get(id) || 0)) {
           await tbPutDoc({ id, pages: d.pages, at: +d.at || 0, pdf: typeof d.pdf === 'string' ? d.pdf : '' });
