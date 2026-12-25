@@ -3464,10 +3464,46 @@ function planFitKnown(t, src, ring) {
   const hit = planFits()[rowKey(t)];
   return !!hit && hit.s === planSig(src, ring) && !!(hit.F || hit.v >= 412);
 }
+/* v61 — Sept plans que Mes territoires reliait mal à la carte, ou pas du tout : le lien vérifié de Préposé au
+   Territoires v4.23 est noté pour chacun, reconnu à l'empreinte du fichier du plan (ses octets). Ne sert que pour ces
+   fichiers-là : un autre plan, ou l'un d'eux refait, se relie comme avant.
+   Canteleu n°5 et Val de Reuil n°1 : le contour imprimé n'était pas lu ; Canteleu n°7 : la forme collait presque aussi
+   bien dans deux sens ; Rouen (Rive D) n°40 : la Seine était prise avec l'île ; Val de Reuil n°3, Rouen (Rive G) n°41B et
+   Sotteville n°12 : forme presque symétrique, le plan était posé à l'envers (les blocs tombaient loin). */
+const PLAN_FIX_61 = {
+  /* Canteleu n°5 */ '147122:1f2azr0': {"A":[0,0.9103871,503.151801132,-0.939474851,0,534.558798257],"o":[49.448828816000045,1.0290955040000003],"k":0.6501269120866031,"W":924,"H":1358,"err":8.13,"rel":0.0098,"mpp":0.9248166227482627,"q":3},
+  /* Canteleu n°7 */ '99625:ti407m': {"A":[0,-0.654515825,-454.049014271,0.675428241,0,-308.236532286],"o":[49.44370941666668,1.0316288958333335],"k":0.6501948001962554,"W":924,"H":1358,"err":4.42,"rel":0.0133,"mpp":0.6648898198526669,"q":1,"part":0.72},
+  /* Rouen (Rive D) n°40 */ '119022:j6melg': {"A":[0.682429767,0,-282.223691595,0,0.652065802,374.578943693],"o":[49.4337863300971,1.0995840388349516],"k":0.6503263749900117,"W":924,"H":1358,"err":1.48,"rel":0.0041,"mpp":0.6670750434177589,"q":0,"part":0.69},
+  /* Val de Reuil n°1 */ '161203:1n7k52r': {"A":[1.441081856,0,-771.611211476,0,1.376962497,943.86720802],"o":[49.27140218644067,1.2166062203389827],"k":0.6524767271499428,"W":924,"H":1358,"err":14.2,"rel":0.0167,"mpp":1.4086573998333471,"q":0,"part":0.81},
+  /* Val de Reuil n°3 */ '156485:1hlpo8d': {"A":[1.428737565,0,-654.555789411,0,1.365167452,1010.622042438],"o":[49.26957411643834,1.2045027808219178],"k":0.6525009053433378,"W":924,"H":1358,"err":4.42,"rel":0.0053,"mpp":1.3965908566297913,"q":0,"part":0.88},
+  /* Rouen (Rive G) n°41B */ '131862:w3jdae': {"A":[0.644210169,0,-326.163773213,0,0.615546742,431.739657984],"o":[49.43556677941175,1.0847043088235298],"k":0.6503027686250539,"W":924,"H":1358,"err":1.78,"rel":0.0045,"mpp":0.6297153886445944,"q":0,"part":0.97},
+  /* Sotteville n°12 */ '85660:1h8ru1b': {"A":[0.412515821,0,-161.5669706,0,0.394161382,288.617469666],"o":[49.399038125000004,1.081745675],"k":0.6507869637341006,"W":924,"H":1358,"err":2.77,"rel":0.0107,"mpp":0.4032341826296879,"q":0,"part":0.98}
+};
+/* empreinte du fichier du plan : sa taille et ses octets, quelle que soit la façon dont il a été écrit en texte */
+function planFileId(src) {
+  const s = String(src || ''), i = s.indexOf('base64,');
+  if (s.indexOf('data:') !== 0 || i < 0) return '';
+  let bin = '';
+  try { bin = atob(s.slice(i + 7).replace(/\s+/g, '')); } catch (e) { return ''; }
+  let h = 2166136261 >>> 0;
+  for (let j = 0; j < bin.length; j++) { h ^= bin.charCodeAt(j); h = Math.imul(h, 16777619) >>> 0; }
+  return bin.length + ':' + h.toString(36);
+}
 /* calage du plan sur la carte : calculé une fois (lecture du contour sur l'image), puis gardé */
 async function planFitFor(t, src, ring) {
   const key = rowKey(t), sig = planSig(src, ring);
   const hit = planFits()[key];
+  /* v61 : un des sept plans notés : son lien vérifié, même si un autre calage était gardé */
+  const fix = PLAN_FIX_61[planFileId(src)] || null;
+  if (fix) {
+    const F = JSON.parse(JSON.stringify(fix));
+    if (!(hit && hit.s === sig && hit.fix === 61)) {
+      const all = planFits();
+      all[key] = { s: sig, F, v: 412, fix: 61 };
+      try { localStorage.setItem(PLAN_FIT_KEY, JSON.stringify(all)); } catch (e) {}
+    }
+    return F;
+  }
   /* un calage refusé avant cette version est refait une fois */
   if (hit && hit.s === sig && (hit.F || hit.v >= 412)) return hit.F || null;
   let shape = null, F = null;
