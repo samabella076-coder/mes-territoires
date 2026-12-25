@@ -397,6 +397,18 @@ body.fs .msroute { top:calc(66px + env(safe-area-inset-top)); }
 #lcMap.fond-nuit, #lsMap.fond-nuit { background:#1e1e1e; }
 #lcMap .fond-clair, #lsMap .fond-clair { filter: saturate(.35) brightness(1.08) contrast(.95); }
 #lcMap .fond-sombre, #lsMap .fond-sombre { filter: invert(1) hue-rotate(180deg) saturate(.6) brightness(.95) contrast(.9); }
+/* v59 — guidage avec Mes territoires : la prochaine consigne en haut de la carte */
+.navtop { position:absolute; top:10px; left:max(10px, env(safe-area-inset-left)); right:66px; z-index:600; display:none; align-items:center; gap:12px; padding:10px 10px 10px 14px; border-radius:16px; background:#1b5e20; color:#fff; box-shadow:0 3px 10px rgba(0,0,0,.4); }
+.navtop.on { display:flex; }
+.navico { flex:none; width:50px; height:50px; }
+.navico svg { width:50px; height:50px; display:block; }
+.navtx { flex:1; min-width:0; }
+#navDist { display:block; font-size:26px; font-weight:700; line-height:1.1; }
+#navTxt { display:block; font-size:16px; font-weight:600; line-height:1.25; }
+#navName { display:block; font-size:14px; opacity:.88; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+#navMute { flex:none; align-self:flex-start; width:40px; height:40px; min-height:0; padding:0; border:0; border-radius:20px; background:rgba(0,0,0,.25); color:#fff; font-size:18px; }
+#mapWrap.nav .msearch, #mapWrap.nav .msroute { display:none !important; }
+#mapScreen.en3d .navtop { display:none !important; }
 </style>
 </head>
 <body>
@@ -480,6 +492,7 @@ body.fs .msroute { top:calc(66px + env(safe-area-inset-top)); }
     <div class="msearch" id="mSearch"><button type="button" class="msround" id="mSearchBtn" aria-label="Chercher une rue" title="Chercher une rue"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg></button><input id="mSearchQ" placeholder="Rue, quartier, ville" enterkeyhint="search" autocomplete="off"></div>
     <button type="button" class="msround msroute" id="mRouteBtn" aria-label="Itinéraire" title="Itinéraire"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.6 21.4 12 12 21.4 2.6 12z"/><path d="M9.2 14.6v-2.4a1.6 1.6 0 0 1 1.6-1.6h4.4"/><path d="M13.4 8.4l2 2.2-2 2.2"/></svg></button>
     <div class="rtbar" id="rtBar"><span id="rtTxt"></span><button type="button" id="rtGo" hidden>Guidage</button><button type="button" id="rtX" aria-label="Effacer l’itinéraire">✕</button></div>
+    <div class="navtop" id="navTop"><div class="navico" id="navIco"></div><div class="navtx"><b id="navDist"></b><span id="navTxt"></span><small id="navName"></small></div><button type="button" id="navMute" aria-label="Voix">🔊</button></div>
     <div class="sidebox">
       <button type="button" id="zMapIn" aria-label="Zoom plus">+</button>
       <button type="button" id="zMapOut" aria-label="Zoom moins">−</button>
@@ -3670,7 +3683,7 @@ function knockLayer(ring, o) {
       this._c.remove();
     },
     _watch() {
-      const b = baseLayers[0];
+      const b = this._map && this._map._lmBase ? this._map._lmBase[0] : baseLayers[0];
       if (b === this._base) return;
       if (this._base) this._base.off('tileload', this._tl);
       this._base = b;
@@ -3700,8 +3713,8 @@ function knockLayer(ring, o) {
       try { this._knock(g, W, H, dpr); } catch (e) { /* image illisible : le trait reste plein */ }
     },
     _knock(g, W, H, dpr) {
-      const m = this._map, b = baseLayers[0];
-      if (!b || !b.getContainer || !knockOn()) return;
+      const m = this._map, own = !!m._lmBase, b = own ? m._lmBase[0] : baseLayers[0];
+      if (!b || !b.getContainer || !(own ? KNOCK_BASES.has(m._lmBaseId) : knockOn())) return;
       const mr = m.getContainer().getBoundingClientRect();
       const t = document.createElement('canvas');
       t.width = W; t.height = H;
@@ -4975,7 +4988,7 @@ function enter3D() {
   v3 = make3D(document.getElementById('mapWrap'), {
     center: [c.lat, c.lng], zoom: map.getZoom(), minZoom: 12, maxZoom: 20,
     base: MAP_BASES.find(m => m.id === baseId) || MAP_BASES[1],
-    rings: poly.length >= 3 ? [{ ring: poly, color: '#43a047', fillA: 0, lineW: 1.5, tint: '#e07b39' }] : [],
+    rings: poly.length >= 3 ? [Object.assign({ ring: poly }, TERR_3D)] : [],
     blocks: (Array.isArray(opened.blocks) ? opened.blocks : []).filter(b => b && Array.isArray(b.polygon) && b.polygon.length >= 3).map(b => ({ ring: b.polygon, holes: b.holes || [] })),
     onExit: exit3D,
     onHint: t => toast(t)
@@ -5013,6 +5026,18 @@ function frameMap(t) {
     toast('Ce territoire n’a pas encore de contour.');
   }
 }
+/* v60 — Le contour d'un territoire comme dans Préposé au Territoires : trait vert foncé de 3 (les noms de rues restent
+   lisibles par-dessus), l'intérieur beige léger, le reste de la carte un peu voilé. Même chose en 3D. */
+const TERR_LOOK = { color: '#1b7a3a', weight: 3, fillColor: '#e8d4c2', fillOpacity: 0.2 };
+const TERR_3D = { color: '#1b7a3a', fill: '#e8d4c2', fillA: 0.2, lineW: 2, tint: '#e07b39' };
+let terrLook = null;
+function terrLookAdd(m, ring) {
+  const world = [[85, -180], [85, 180], [-85, 180], [-85, -180]];
+  return [
+    L.polygon([world, ring], { stroke: false, fillColor: '#9aa89a', fillOpacity: 0.18, interactive: false }).addTo(m),
+    L.polygon(ring, { interactive: false, smoothFactor: 0, stroke: false, fillColor: TERR_LOOK.fillColor, fillOpacity: TERR_LOOK.fillOpacity }).addTo(m)
+  ];
+}
 function openMap(t) {
   if (v3) exit3D();
   opened = t;
@@ -5026,8 +5051,13 @@ function openMap(t) {
     L.control.scale({ imperial: false, position: 'bottomleft' }).addTo(map);
   }
   if (layer) { map.removeLayer(layer); layer = null; }
+  if (terrLook) { terrLook.forEach(l => map.removeLayer(l)); terrLook = null; }
   const poly = t.mapView && Array.isArray(t.mapView.polygon) ? t.mapView.polygon : [];
-  if (poly.length >= 3) layer = knockLayer(poly.map(p => [+p[0], +p[1]]), { color: '#43a047', weight: 3 }).addTo(map);
+  if (poly.length >= 3) {
+    const ring = poly.map(p => [+p[0], +p[1]]);
+    terrLook = terrLookAdd(map, ring);
+    layer = knockLayer(ring, { color: TERR_LOOK.color, weight: TERR_LOOK.weight }).addTo(map);
+  }
   /* cadrage tout de suite si la carte est à l'écran, sinon au premier affichage de l'onglet Carte */
   mapFramed = null;
   map.invalidateSize();
@@ -6473,7 +6503,7 @@ const RT_MODES = { foot: { label: 'À pied', icon: '🚶', osrm: 'routed-foot/ro
 function rtKm(d) { return d < 1000 ? Math.max(10, Math.round(d / 10) * 10) + ' m' : (d / 1000).toFixed(d < 10000 ? 1 : 0).replace('.', ',') + ' km'; }
 function rtMin(s) { const m = Math.max(1, Math.round(s / 60)); return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + String(m % 60).padStart(2, '0'); }
 function rtVisible() {
-  return !document.hidden && document.getElementById('mapScreen').classList.contains('on') && document.getElementById('mapWrap').classList.contains('on');
+  return (!document.hidden || rtBg) && document.getElementById('mapScreen').classList.contains('on') && document.getElementById('mapWrap').classList.contains('on');
 }
 function rtWatchOff() {
   if (rtWatch != null) { try { navigator.geolocation.clearWatch(rtWatch); } catch (e) {} }
@@ -6482,9 +6512,293 @@ function rtWatchOff() {
 function rtWatchOn() {
   if (rtWatch != null || !rtDot || !navigator.geolocation || !rtVisible()) return;
   try {
-    rtWatch = navigator.geolocation.watchPosition(p => { if (rtDot) rtDot.setLatLng([p.coords.latitude, p.coords.longitude]); }, () => {},
+    rtWatch = navigator.geolocation.watchPosition(p => { if (rtDot) rtDot.setLatLng([p.coords.latitude, p.coords.longitude]); rtFollow(p); }, () => {},
       { enableHighAccuracy: true, maximumAge: 5000, timeout: 60000 });
   } catch (e) { rtWatch = null; }
+}
+/* v58 — La ligne bleue suit le proclamateur. Tant que la carte est à l'écran, la partie déjà faite s'efface : la ligne
+   part de là où il est et se raccourcit, avec la distance et le temps qui restent. S'il s'écarte du trajet (plus de
+   40 m à pied, 60 m en voiture), le trajet est recalculé depuis sa position (au plus une fois toutes les 20 secondes).
+   Pendant que Google Maps (ou Plans) est devant, rien ne tourne ; en revenant dans Mes territoires, la ligne repart
+   tout de suite de sa position. À moins de 25 m du but : « Tu es arrivé ». Position trop imprécise : la ligne attend. */
+let rtLines = null, rtPts = null, rtCum = null, rtTot = 1, rtDist0 = 0, rtDur0 = 0, rtDone = 0, rtGap = 0, rtAsk = 0, rtRe = false;
+/* v58 — Guidage : « Avec Mes territoires » (la carte reste ici, te suit, l'écran reste allumé ; déplacer la carte arrête
+   de suivre) ou « Avec Google Maps » (« Avec Plans » sur iPhone). Dans les deux cas Mes territoires continue de suivre,
+   même quand l'autre appli est devant, et se remet à ta position dès que tu reviens. */
+let rtNav = false, rtBg = false, rtLock = null;
+function rtXY(p, o) { return [(p[1] - o[1]) * 111320 * Math.cos(o[0] * Math.PI / 180), (p[0] - o[0]) * 110540]; }
+function rtM(a, b) { const q = rtXY(b, a); return Math.hypot(q[0], q[1]); }
+function rtSetLine(pts, dist, dur, from, steps) {
+  rtPts = pts; rtDist0 = dist; rtDur0 = dur; rtDone = 0;
+  rtGap = from ? rtM(from, pts[0]) : 0;
+  const o = pts[0];
+  rtCum = [0];
+  for (let i = 1; i < pts.length; i++) { const a = rtXY(pts[i - 1], o), b = rtXY(pts[i], o); rtCum.push(rtCum[i - 1] + Math.hypot(b[0] - a[0], b[1] - a[1])); }
+  rtTot = rtCum[rtCum.length - 1] || 1;
+  nvLoad(steps);
+}
+/* où il est sur le trajet : la distance déjà faite le long de la ligne, et l'écart à la ligne (au plus 200 m en arrière) */
+function rtWhere(ll) { return rtProj(ll, rtDone - 200); }
+function rtProj(ll, minS) {
+  const o = rtPts[0], P = rtXY(ll, o);
+  let best = null;
+  for (let i = 0; i + 1 < rtPts.length; i++) {
+    if (rtCum[i + 1] < minS) continue;
+    const A = rtXY(rtPts[i], o), B = rtXY(rtPts[i + 1], o), dx = B[0] - A[0], dy = B[1] - A[1], l2 = dx * dx + dy * dy;
+    const t = l2 ? Math.max(0, Math.min(1, ((P[0] - A[0]) * dx + (P[1] - A[1]) * dy) / l2)) : 0;
+    const d = Math.hypot(P[0] - A[0] - dx * t, P[1] - A[1] - dy * t);
+    if (!best || d < best.d - 0.5) best = { i, t, d, s: rtCum[i] + (rtCum[i + 1] - rtCum[i]) * t };
+  }
+  return best;
+}
+function rtFollow(p) {
+  if (!rtPts || !rtLines || !rtDest || !RT_MODES[rtMode] || !map) return;
+  const c = p && p.coords;
+  if (!c || !isFinite(c.latitude) || !isFinite(c.longitude) || !(c.accuracy <= 100)) return;
+  const ll = [c.latitude, c.longitude], M = RT_MODES[rtMode];
+  if (rtNav && rtPan && map.getContainer().clientWidth) { try { map.panTo(ll); } catch (e) {} }
+  if (rtM(ll, [rtDest.lat, rtDest.lng]) < 25) {
+    rtLines.forEach(l => l.setLatLngs([]));
+    rtBar(M.icon + ' Tu es arrivé', false);
+    if (rtNav) nvSay('Tu es arrivé.');
+    rtNavOff(true);
+    return;
+  }
+  const w = rtWhere(ll);
+  if (!w) return;
+  if (w.d > Math.max(rtMode === 'car' ? 60 : 40, rtGap + 25, c.accuracy * 1.2)) { rtReroute(ll); return; }
+  rtDone = w.s;
+  const a = rtPts[w.i], b = rtPts[w.i + 1], here = [a[0] + (b[0] - a[0]) * w.t, a[1] + (b[1] - a[1]) * w.t];
+  rtLines.forEach(l => l.setLatLngs([here].concat(rtPts.slice(w.i + 1))));
+  const f = Math.max(0, rtTot - w.s) / rtTot;
+  rtBar(M.icon + ' ' + M.label + ' · ' + rtKm(rtDist0 * f) + ' · ' + rtMin(rtDur0 * f), true);
+  nvTick();
+}
+/* la position tout de suite (au retour dans Mes territoires, ou au début du guidage) */
+function rtNow() {
+  if (!rtDot || !navigator.geolocation) return;
+  try {
+    navigator.geolocation.getCurrentPosition(p => { if (rtDot) rtDot.setLatLng([p.coords.latitude, p.coords.longitude]); rtFollow(p); }, () => {},
+      { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 });
+  } catch (e) {}
+}
+async function rtLockOn() {
+  if (window.Territoires && typeof Territoires.keepAwake === 'function') { try { Territoires.keepAwake(true); } catch (e) {} return; }
+  try {
+    if (!navigator.wakeLock || rtLock || document.hidden) return;
+    const l = await navigator.wakeLock.request('screen');
+    if (!rtNav) { try { l.release(); } catch (e) {} return; }
+    rtLock = l;
+    l.addEventListener('release', () => { if (rtLock === l) rtLock = null; });
+  } catch (e) { rtLock = null; }
+}
+function rtLockOff() {
+  if (window.Territoires && typeof Territoires.keepAwake === 'function') { try { Territoires.keepAwake(false); } catch (e) {} }
+  const l = rtLock;
+  rtLock = null;
+  try { if (l) l.release(); } catch (e) {}
+}
+let rtPan = false;
+function rtNavOff(keepVoice) { rtNav = false; rtPan = false; rtLockOff(); nvOn(false); if (!keepVoice) nvHush(); }
+function rtNavOn() {
+  if (!rtLines || !map) return;
+  const again = rtNav;
+  rtNav = true;
+  rtPan = true;
+  rtBg = true;
+  if (!map._rtNavDrag) {
+    map._rtNavDrag = true;
+    map.on('dragstart', () => { if (rtNav && rtPan) { rtPan = false; toast('La carte ne te suit plus. Guidage pour reprendre.'); } });
+  }
+  const ll = rtDot ? rtDot.getLatLng() : null;
+  if (ll) { try { map.setView(ll, Math.max(map.getZoom(), rtMode === 'car' ? 16 : 17)); } catch (e) {} }
+  rtLockOn();
+  nvOn(!!nvSteps);
+  if (!again) { nvK = null; nvDone = {}; }
+  nvTick();
+  rtWatchOn();
+  rtNow();
+  toast('La carte te suit. Déplace-la pour arrêter de suivre.');
+}
+function rtGuideMenu() {
+  if (!rtDest) return;
+  /* pas de trajet tracé (pas de réseau, position refusée) : Guidage ouvre l'autre appli, comme avant */
+  if (!rtLines) { rtGuide(); return; }
+  const app = !!(window.Territoires && typeof Territoires.openUrl === 'function');
+  const ios = !app && (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
+  const box = document.getElementById('sheetBox');
+  box.innerHTML = '<button type="button" data-g="mt">' + (rtNav ? '✓ ' : '') + '📍 Avec Mes territoires</button>'
+    + '<button type="button" data-g="ext">🗺️ ' + (ios ? 'Avec Plans' : 'Avec Google Maps') + '</button>';
+  box.querySelectorAll('button').forEach(b => b.onclick = () => {
+    document.getElementById('sheet').classList.remove('on');
+    if (b.dataset.g === 'mt') { rtNavOn(); return; }
+    rtNavOff();
+    rtBg = true;
+    rtWatchOn();
+    rtGuide();
+  });
+  document.getElementById('sheet').classList.add('on');
+}
+/* v59 — Guidage « Avec Mes territoires » : en haut de la carte, la prochaine consigne (sa flèche, la distance,
+   « Tourne à droite », la rue) ; la voix la dit : « Continue tout droit sur 2 kilomètres, puis tourne à droite sur … »,
+   « Dans 100 mètres, tourne à droite sur … », « Tourne à droite sur … », « Tu es arrivé ». En voiture : à 300 m, à 100 m
+   et au carrefour ; à pied : à 50 m et au carrefour. 🔊 coupe ou remet la voix. Pendant le guidage l'écran reste allumé.
+   Les consignes viennent des étapes du serveur d'itinéraires (le même trajet que la ligne bleue) ; trajet recalculé :
+   nouvelles consignes. Android : la voix du téléphone (par l'appli) ; iPhone : la voix de Safari. */
+let nvSteps = null, nvK = null, nvDone = {}, nvPend = [], nvPendT = 0, nvTries = 0;
+const NV_MOD = { uturn: 'fais demi-tour', 'sharp right': 'tourne franchement à droite', right: 'tourne à droite', 'slight right': 'tourne légèrement à droite',
+  straight: 'continue tout droit', 'slight left': 'tourne légèrement à gauche', left: 'tourne à gauche', 'sharp left': 'tourne franchement à gauche' };
+const NV_ANG = { uturn: 180, 'sharp right': 135, right: 90, 'slight right': 45, straight: 0, 'slight left': -45, left: -90, 'sharp left': -135 };
+const NV_TH = { foot: [[55, 'a'], [12, 'now']], car: [[320, 'a'], [120, 'b'], [35, 'now']] };
+function nvOrd(n) { return ['', 'première', 'deuxième', 'troisième', 'quatrième', 'cinquième', 'sixième', 'septième'][n] || n + 'e'; }
+function nvBig(t) { return t.charAt(0).toUpperCase() + t.slice(1); }
+function nvRound(d) { return d < 100 ? Math.max(10, Math.round(d / 10) * 10) : d < 1000 ? Math.round(d / 50) * 50 : Math.round(d / 100) * 100; }
+function nvSaid(d) {
+  d = nvRound(d);
+  if (d < 1000) return d + ' mètres';
+  return (d / 1000).toFixed(1).replace(/\.0$/, '').replace('.', ',') + (d >= 2000 ? ' kilomètres' : ' kilomètre');
+}
+function nvShort(d) { d = nvRound(d); return d < 1000 ? d + ' m' : (d / 1000).toFixed(1).replace('.', ',') + ' km'; }
+/* une consigne qui compte (pas un simple changement de nom de rue tout droit, ni le départ) */
+function nvReal(s) {
+  if (s.type === 'depart') return false;
+  if (s.type === 'arrive') return true;
+  return !(/^(new name|continue|notification|use lane)$/.test(s.type) && (!s.mod || s.mod === 'straight'));
+}
+function nvText(s, withName) {
+  const on = withName && s.name ? ' sur ' + s.name : '', side = /left/.test(s.mod) ? 'gauche' : /right/.test(s.mod) ? 'droite' : '';
+  switch (s.type) {
+    case 'arrive': return 'tu es arrivé';
+    case 'roundabout': case 'rotary': return 'au rond-point, prends la ' + (s.exit ? nvOrd(s.exit) + ' sortie' : 'sortie') + on;
+    case 'roundabout turn': return 'au rond-point, ' + (NV_MOD[s.mod] || 'continue tout droit') + on;
+    case 'exit roundabout': case 'exit rotary': return 'sors du rond-point' + on;
+    case 'fork': return 'à la fourche, ' + (side ? 'garde la ' + side : 'continue tout droit') + on;
+    case 'end of road': return 'au bout de la rue, ' + (NV_MOD[s.mod] || 'tourne') + on;
+    case 'merge': return 'insère-toi' + (side ? ' à ' + side : '') + on;
+    case 'on ramp': return 'prends la bretelle' + (side ? ' à ' + side : '') + on;
+    case 'off ramp': return 'prends la sortie' + (side ? ' à ' + side : '') + on;
+    default: return (NV_MOD[s.mod] || 'continue tout droit') + on;
+  }
+}
+function nvIcon(s) {
+  const W = '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">';
+  if (s.type === 'arrive') return W + '<path d="M6 21V3.5"/><path d="M6 4h11l-2.6 4 2.6 4H6"/></svg>';
+  if (/^(roundabout|rotary)$/.test(s.type)) {
+    return W + '<circle cx="12" cy="10" r="5.2"/><path d="M12 21.5v-6.3"/>'
+      + (s.exit ? '<text x="12" y="12.7" text-anchor="middle" font-size="7.5" font-weight="700" fill="#fff" stroke="none">' + s.exit + '</text>' : '') + '</svg>';
+  }
+  const a = NV_ANG[s.mod] != null ? NV_ANG[s.mod] : 0;
+  if (a === 180) return W + '<path d="M15.5 21.5V10a3.5 3.5 0 0 0-7 0v6"/><path d="M5.5 13l3 3 3-3"/></svg>';
+  const r = a * Math.PI / 180, top = a ? 12 : 3.5, len = a ? 8 : 0, f = v => v.toFixed(2);
+  const ex = 12 + len * Math.sin(r), ey = top - len * Math.cos(r), dx = Math.sin(r), dy = -Math.cos(r);
+  const wing = t => [ex - 4.2 * (dx * Math.cos(t) - dy * Math.sin(t)), ey - 4.2 * (dx * Math.sin(t) + dy * Math.cos(t))];
+  const w1 = wing(0.6), w2 = wing(-0.6);
+  return W + '<path d="M12 21.5V' + top + (a ? 'L' + f(ex) + ' ' + f(ey) : '') + '"/><path d="M' + f(w1[0]) + ' ' + f(w1[1]) + 'L' + f(ex) + ' ' + f(ey) + 'L' + f(w2[0]) + ' ' + f(w2[1]) + '"/></svg>';
+}
+/* la voix : Android (la voix du téléphone, par l'appli ; la 1re fois elle se prépare), iPhone (Safari) */
+function nvMuted() { try { return localStorage.getItem('nav-muet') === '1'; } catch (e) { return false; } }
+function nvFlush() {
+  clearTimeout(nvPendT);
+  while (nvPend.length) {
+    let r = '';
+    try { r = String(Territoires.speak(nvPend[0]) || ''); } catch (e) { r = 'err:'; }
+    if (r === 'ok') { nvPend.shift(); nvTries = 0; continue; }
+    if (++nvTries > 6) { nvPend = []; nvTries = 0; return; }
+    nvPendT = setTimeout(nvFlush, 1000);
+    return;
+  }
+}
+function nvSay(t) {
+  if (!t || nvMuted()) return;
+  if (window.Territoires && typeof Territoires.speak === 'function') { nvPend.push(t); nvFlush(); return; }
+  try {
+    if (window.speechSynthesis && window.SpeechSynthesisUtterance) {
+      const u = new SpeechSynthesisUtterance(t);
+      u.lang = 'fr-FR';
+      speechSynthesis.speak(u);
+    }
+  } catch (e) {}
+}
+function nvHush() {
+  nvPend = []; nvTries = 0; clearTimeout(nvPendT);
+  try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch (e) {}
+}
+function nvMuteShow() { const b = document.getElementById('navMute'); if (b) b.textContent = nvMuted() ? '🔇' : '🔊'; }
+/* les consignes du trajet, placées le long de la ligne bleue */
+function nvLoad(steps) {
+  nvSteps = null; nvK = null; nvDone = {};
+  if (!Array.isArray(steps) || !rtPts || rtPts.length < 2) return;
+  const out = [];
+  let from = 0;
+  steps.forEach(s => {
+    const m = s.maneuver || {}, loc = m.location || [];
+    const st = { type: m.type || 'turn', mod: m.modifier || '', name: s.name || '', exit: +m.exit || 0, D: from };
+    if (st.type === 'arrive') st.D = rtTot;
+    else if (isFinite(+loc[1]) && isFinite(+loc[0])) { const w = rtProj([+loc[1], +loc[0]], from - 1); if (w) st.D = Math.max(from, w.s); }
+    from = st.D;
+    out.push(st);
+  });
+  if (!out.length || out[out.length - 1].type !== 'arrive') out.push({ type: 'arrive', mod: '', name: '', exit: 0, D: rtTot });
+  nvSteps = out;
+}
+function nvShow(s, dn) {
+  document.getElementById('navIco').innerHTML = nvIcon(s);
+  document.getElementById('navDist').textContent = nvShort(dn);
+  document.getElementById('navTxt').textContent = s.type === 'arrive' ? 'Arrivée' : nvBig(nvText(s, false));
+  document.getElementById('navName').textContent = s.type === 'arrive' ? '' : s.name;
+  nvMuteShow();
+}
+function nvVoice(k, s, dn) {
+  const th = NV_TH[rtMode] || NV_TH.foot, txt = nvText(s, true), far = rtMode === 'car' ? 800 : 150;
+  if (nvK !== k) {
+    const first = nvK === null;
+    nvK = k;
+    th.forEach(([lim, key]) => { if (key !== 'now' && dn <= lim) nvDone[k + key] = 1; });
+    if (first) {
+      if (s.type === 'arrive') nvSay('Ta destination est à ' + nvSaid(dn) + '.');
+      else nvSay(dn > th[0][0] ? 'Continue tout droit sur ' + nvSaid(dn) + ', puis ' + txt + '.' : 'Dans ' + nvSaid(dn) + ', ' + txt + '.');
+      return;
+    }
+    if (dn > far) { nvSay('Continue tout droit sur ' + nvSaid(dn) + '.'); return; }
+    if (dn <= th[0][0] && s.type !== 'arrive') { nvSay('Puis ' + txt + '.'); return; }
+  }
+  for (let j = 0; j < th.length; j++) {
+    const lim = th[j][0], key = th[j][1];
+    if (nvDone[k + key] || dn > lim) continue;
+    for (let q = 0; q <= j; q++) nvDone[k + th[q][1]] = 1;
+    if (key === 'now') { if (s.type !== 'arrive') nvSay(nvBig(txt) + '.'); }
+    else nvSay('Dans ' + nvSaid(dn) + ', ' + (s.type === 'arrive' ? 'tu arrives à destination' : txt) + '.');
+    break;
+  }
+}
+/* à chaque position (pendant le guidage avec Mes territoires) : la consigne en haut, et la voix au bon moment */
+function nvTick() {
+  if (!rtNav || !nvSteps) return;
+  let k = nvSteps.findIndex((s, j) => j > 0 && nvReal(s) && s.D > rtDone + 2);
+  if (k < 0) k = nvSteps.length - 1;
+  const s = nvSteps[k], dn = Math.max(0, s.D - rtDone);
+  nvShow(s, dn);
+  nvVoice(k, s, dn);
+}
+function nvOn(on) {
+  document.getElementById('navTop').classList.toggle('on', !!on);
+  document.getElementById('mapWrap').classList.toggle('nav', !!on);
+}
+/* hors du trajet : un nouveau trajet depuis sa position (la ligne d'avant reste en attendant) */
+async function rtReroute(ll) {
+  if (rtRe || Date.now() - rtAsk < 20000) return;
+  rtRe = true;
+  rtAsk = Date.now();
+  const seq = rtSeq, mode = rtMode;
+  let r = null;
+  try { r = await rtRoute(mode, ll, [rtDest.lat, rtDest.lng]); } catch (e) { r = null; }
+  rtRe = false;
+  if (seq !== rtSeq || mode !== rtMode || !rtLines || !r || r.pts.length < 2) return;
+  rtSetLine(r.pts, r.distance, r.duration, ll, r.steps);
+  rtLines.forEach(l => l.setLatLngs(r.pts));
+  const M = RT_MODES[mode];
+  rtBar(M.icon + ' ' + M.label + ' · ' + rtKm(r.distance) + ' · ' + rtMin(r.duration), true);
+  nvTick();
 }
 function rtBar(text, done) {
   document.getElementById('rtTxt').textContent = text;
@@ -6498,6 +6812,8 @@ function rtClear(keep) {
   if (rtLayer && map) map.removeLayer(rtLayer);
   if (rtDot && map) map.removeLayer(rtDot);
   rtLayer = null; rtDot = null; rtMode = null;
+  rtLines = null; rtPts = null; rtCum = null; rtDone = 0; rtAsk = 0;
+  rtNavOff(); rtBg = false;
   document.getElementById('rtBar').classList.remove('on');
   const b = document.getElementById('mRouteBtn');
   b.classList.remove('act', 'busy');
@@ -6518,11 +6834,12 @@ function rtPos() {
 }
 async function rtRoute(mode, a, b) {
   const url = 'https://routing.openstreetmap.de/' + RT_MODES[mode].osrm + a[1].toFixed(6) + ',' + a[0].toFixed(6) + ';'
-    + b[1].toFixed(6) + ',' + b[0].toFixed(6) + '?overview=full&geometries=geojson';
+    + b[1].toFixed(6) + ',' + b[0].toFixed(6) + '?overview=full&geometries=geojson&steps=true';
   const j = JSON.parse(await v3dGet(url, 20000));
   const r = j && j.code === 'Ok' && Array.isArray(j.routes) && j.routes[0];
   if (!r || !r.geometry || !Array.isArray(r.geometry.coordinates) || r.geometry.coordinates.length < 2) throw new Error('route');
-  return { pts: r.geometry.coordinates.map(c => [+c[1], +c[0]]).filter(p => isFinite(p[0]) && isFinite(p[1])), distance: +r.distance || 0, duration: +r.duration || 0 };
+  return { pts: r.geometry.coordinates.map(c => [+c[1], +c[0]]).filter(p => isFinite(p[0]) && isFinite(p[1])), distance: +r.distance || 0, duration: +r.duration || 0,
+    steps: (r.legs && r.legs[0] && Array.isArray(r.legs[0].steps)) ? r.legs[0].steps : [] };
 }
 async function rtGo(mode) {
   if (!rtDest || !map || !RT_MODES[mode]) return;
@@ -6548,11 +6865,14 @@ async function rtGo(mode) {
   btn.classList.remove('busy');
   if (!r || r.pts.length < 2) { rtBar('Itinéraire introuvable (pas de réseau ?).', true); return; }
   const line = { interactive: false, lineCap: 'round', lineJoin: 'round' };
-  rtLayer = L.featureGroup([
+  rtLines = [
     L.polyline(r.pts, Object.assign({ color: '#ffffff', weight: 9, opacity: .9 }, line)),
-    L.polyline(r.pts, Object.assign({ color: '#1e88e5', weight: 5, opacity: 1 }, line)),
+    L.polyline(r.pts, Object.assign({ color: '#1e88e5', weight: 5, opacity: 1 }, line))
+  ];
+  rtLayer = L.featureGroup(rtLines.concat([
     L.circleMarker([rtDest.lat, rtDest.lng], { radius: 7, color: '#fff', weight: 3, fillColor: '#e53935', fillOpacity: 1, interactive: false })
-  ]).addTo(map);
+  ])).addTo(map);
+  rtSetLine(r.pts, r.distance, r.duration, from, r.steps);
   rtDot = L.circleMarker(from, { radius: 8, color: '#fff', weight: 3, fillColor: '#1e88e5', fillOpacity: 1, interactive: false }).addTo(map);
   btn.classList.add('act');
   try {
@@ -6591,7 +6911,16 @@ function rtMenu() {
 }
 (function () {
   document.getElementById('mRouteBtn').onclick = rtMenu;
-  document.getElementById('rtGo').onclick = rtGuide;
+  document.getElementById('rtGo').onclick = rtGuideMenu;
+  document.getElementById('navMute').onclick = () => {
+    const m = !nvMuted();
+    try { localStorage.setItem('nav-muet', m ? '1' : '0'); } catch (e) {}
+    if (m) nvHush();
+    nvMuteShow();
+    toast(m ? 'Voix coupée.' : 'Voix remise.');
+  };
+  /* retour dans Mes territoires : la ligne et le point se remettent tout de suite à ta position */
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && rtLines) { rtNow(); if (rtNav) rtLockOn(); } });
   document.getElementById('rtX').onclick = () => rtClear(true);
   /* un autre territoire ouvert : plus de trajet ni de rue ; carte cachée ou appli en arrière-plan : le point ne suit plus */
   const look = () => {
@@ -6789,7 +7118,7 @@ function mtDecode(s) {
 }
 const LS_KEY = 'liste-data';
 const LS_PAL = ['#b9d7f5', '#e1bee7', '#c8e6c9', '#ffe0b2', '#b2ebf2', '#f8bbd0', '#d1c4e9', '#dcedc8'];
-let lsBusy = false, lsShown = [], lsMapObj = null, lsShape = null, lsCur = null, lv3 = null;
+let lsBusy = false, lsShown = [], lsMapObj = null, lsShape = null, lsCur = null, lv3 = null, lsLook = null;
 function lsTopic() { return ASK_NTFY + 'liste'; }
 function lsColor(name) { let h = 0; const s = name || ''; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return LS_PAL[h % LS_PAL.length]; }
 function lsKey(g, n) { return String(g || '').trim().toLowerCase() + '|' + String(n || '').trim().toLowerCase(); }
@@ -6932,10 +7261,11 @@ function lmBase(map, id, k, btn) {
   const opt = { maxZoom: 22, maxNativeZoom: src.max, keepBuffer: 2, attribution: src.attr || OSM };
   if (src.sub) opt.subdomains = src.sub;
   if (style.cls) opt.className = style.cls;
-  const layers = [L.tileLayer(src.url, opt).addTo(map)];
-  (style.labels || []).forEach(u => layers.push(L.tileLayer(u, { maxZoom: 22, maxNativeZoom: 19, keepBuffer: 2 }).addTo(map)));
+  const layers = [L.tileLayer(src.url, opt)];
+  (style.labels || []).forEach(u => layers.push(L.tileLayer(u, { maxZoom: 22, maxNativeZoom: 19, keepBuffer: 2 })));
   map._lmBase = layers;
   map._lmBaseId = style.id;
+  layers.forEach(l => l.addTo(map));
   map.getContainer().classList.toggle('fond-nuit', style.id === 'sombre');
   const b = document.getElementById(btn);
   if (b) b.textContent = style.label + ' ▾';
@@ -6972,10 +7302,13 @@ function lsShowView(t) {
   }
   if (lsMapObj._lmBaseId !== lmBaseId()) lmBase(lsMapObj, lmBaseId(), 0, 'lsFond');
   if (lsShape) { lsMapObj.removeLayer(lsShape); lsShape = null; }
+  if (lsLook) { lsLook.forEach(l => lsMapObj.removeLayer(l)); lsLook = null; }
   const ring = t.poly ? mtDecode(t.poly) : [];
   lsFit();
   if (ring.length >= 3) {
-    lsShape = L.polygon(ring, { color: '#1e6fd9', weight: 4, opacity: 0.95, fillColor: '#1e6fd9', fillOpacity: 0.08 }).addTo(lsMapObj);
+    const look = terrLookAdd(lsMapObj, ring);
+    lsShape = look[1];
+    lsLook = [look[0], knockLayer(ring, { color: TERR_LOOK.color, weight: TERR_LOOK.weight }).addTo(lsMapObj)];
     lsMapObj.fitBounds(lsShape.getBounds(), { padding: [24, 24] });
   } else {
     const same = lsItems().filter(x => x.group === t.group && x.poly).map(x => mtDecode(x.poly)).filter(r => r.length);
@@ -6991,7 +7324,7 @@ function lvEnter3D() {
   lv3 = make3D(document.querySelector('#lsView .lsmap'), {
     center: [c.lat, c.lng], zoom: lsMapObj.getZoom(), minZoom: 12, maxZoom: 20,
     base: MAP_BASES.find(m => m.id === lsMapObj._lmBaseId) || MAP_BASES[1],
-    rings: ring.length >= 3 ? [{ ring, color: '#1e6fd9', fillA: 0, lineW: 1.5, tint: '#e07b39' }] : [],
+    rings: ring.length >= 3 ? [Object.assign({ ring }, TERR_3D)] : [],
     onExit: lvExit3D,
     onHint: t => toast(t)
   });
