@@ -351,6 +351,52 @@ body.fs .msroute { top:calc(66px + env(safe-area-inset-top)); }
 .fstip { position:fixed; left:50%; top:50%; transform:translate(-50%,-50%); width:min(320px, 84vw); box-sizing:border-box; background:rgba(28,28,28,.95); color:#fff; padding:14px 16px; border-radius:12px; z-index:80; text-align:center; line-height:1.45; font-size:15px; display:none; pointer-events:none; box-shadow:0 6px 24px rgba(0,0,0,.45); }
 .fstip.on { display:block; }
 .fstip strong { color:var(--gold); font-weight:600; }
+/* v56 — Territoires et Non attribution (lecture seule) */
+.lsbtns { display:flex; gap:10px; }
+.lsbtns button { flex:1; }
+.lstop { padding:12px 16px 2px; }
+.lstop select { width:100%; background:#2c2c2c; color:#fff; border:0; border-radius:10px; padding:12px 14px; min-height:46px; font-size:16px; }
+.lsnote { margin:8px 16px 6px; color:var(--muted); font-size:13px; line-height:1.4; }
+.lsrow .badge { min-width:0; max-width:48%; font-size:14px; line-height:1.25; }
+.lsst { display:block; font-size:14px; margin-top:3px; color:var(--muted); }
+.lsst.free { color:#66bb6a; }
+.lsst.busy { color:#ef9a9a; }
+.lsnum { flex:none; color:#cfcfcf; font-size:20px; min-width:28px; text-align:right; }
+.lscount { text-align:center; color:var(--muted); padding:16px; font-size:14px; }
+#lsView.screen.on { display:flex; flex-direction:column; padding:0; }
+.lsmap { position:relative; flex:1; min-height:220px; }
+#lsMap { position:absolute; inset:0; background:#d5d0c8; }
+.lsinfo { flex:none; padding:12px 16px calc(14px + env(safe-area-inset-bottom)); background:#000; }
+.lsline { color:#d8d8d8; font-size:15px; line-height:1.55; }
+.lsline b { color:#fff; font-weight:500; }
+.lsinfo .lsask { width:100%; margin-top:10px; border:0; border-radius:12px; min-height:48px; font-weight:600; }
+.lsinfo .lsgone { margin-top:10px; color:var(--muted); font-size:14px; }
+/* v57 — Carte : tous les territoires (lecture seule), comme la Carte de Territoires ; liste des fonds */
+#lsCarte.screen.on { display:flex; flex-direction:column; padding:0; }
+#lsCarte .lctools { flex:none; display:flex; gap:6px; padding:8px; background:#1a1a1a; }
+#lsCarte .lctools select { flex:1; min-width:0; background:#2c2c2c; border:0; color:#fff; padding:10px; border-radius:4px; font-size:16px; }
+#lsCarte .lctools button, #lsCarte .lcbar button { border:0; background:#2c2c2c; color:var(--gold); border-radius:4px; padding:8px 10px; font-size:14px; }
+#lsCarte .lctools button { white-space:nowrap; }
+.lcmap { position:relative; flex:1; min-height:220px; background:#cfc8bc; overflow:hidden; z-index:0; isolation:isolate; }
+#lcMap { position:absolute; inset:0; }
+.lclabel { position:absolute; z-index:500; top:8px; left:8px; max-width:calc(100% - 16px); background:#fff; color:#222; font-size:13px; padding:3px 8px; box-shadow:0 1px 3px rgba(0,0,0,.35); pointer-events:none; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.lclabel[hidden] { display:none; }
+.lcfoot { flex:none; background:#000; padding-bottom:env(safe-area-inset-bottom); }
+.lchint { color:#9a9a9a; font-size:12px; padding:8px 12px; line-height:1.35; margin:0; }
+.lcbar { display:flex; gap:8px; align-items:center; background:#1a1a1a; padding:8px 10px; }
+.lcbar[hidden] { display:none; }
+#lsCarte .lcbar button { flex:1; padding:12px 10px; font-size:15px; }
+.lcnum { background:none; border:0; }
+.lcnum span { position:absolute; transform:translate(-50%, -50%); padding:1px 6px; border-radius:10px; color:#fff; font:700 12px/16px system-ui, sans-serif; white-space:nowrap; box-shadow:0 0 0 1.5px rgba(255,255,255,.95), 0 1px 3px rgba(0,0,0,.45); }
+.lc-far .lcnum, .lcnum.lc-dim { display:none; }
+#lsCarte .leaflet-container, #lsCarte .leaflet-container * { -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
+#lsCarte .v3d-lab span { box-shadow:0 0 0 1.5px rgba(255,255,255,.95), 0 1px 3px rgba(0,0,0,.45); }
+.lsmap { z-index:0; isolation:isolate; overflow:hidden; }
+#lsView .lsfond { padding:8px 16px 0; background:#000; }
+#lsFond { flex:1; margin:0; min-height:44px; border:0; border-radius:10px; background:#2a2a2a; color:#fff; font-weight:600; }
+#lcMap.fond-nuit, #lsMap.fond-nuit { background:#1e1e1e; }
+#lcMap .fond-clair, #lsMap .fond-clair { filter: saturate(.35) brightness(1.08) contrast(.95); }
+#lcMap .fond-sombre, #lsMap .fond-sombre { filter: invert(1) hue-rotate(180deg) saturate(.6) brightness(.95) contrast(.9); }
 </style>
 </head>
 <body>
@@ -369,6 +415,7 @@ body.fs .msroute { top:calc(66px + env(safe-area-inset-top)); }
     <button type="button" class="gold" id="fromDrive">Importer depuis Drive</button>
     <button type="button" class="gold" id="fromMemory">Importer depuis la mémoire interne</button>
     <button type="button" class="ghost" id="ask">Demander un territoire</button>
+    <div class="lsbtns"><button type="button" class="ghost" id="lsAllBtn">Territoires</button><button type="button" class="ghost" id="lsMapBtn">Carte</button></div>
   </div>
   <p class="note" id="mine">Demande un territoire, ou importe le fichier reçu.</p>
   <p class="iphone" id="iphone" hidden>Sur iPhone : touche <strong>Partager</strong>, puis <strong>Sur l’écran d’accueil</strong>. L’icône s’ouvre comme une application. Les territoires arrivent ici.</p>
@@ -501,6 +548,27 @@ body.fs .msroute { top:calc(66px + env(safe-area-inset-top)); }
 <section class="screen" id="pgEv"><div id="evBody"></div></section>
 <section class="screen" id="pgMn"><div id="mnBody"></div></section>
 <div class="tpsheet" id="tpSheet"><div class="tpsheetbox"><div class="tphandle"></div><label class="tpsearch" id="tpSearch"><svg viewBox="0 0 24 24" fill="none" stroke="#ece4d6" stroke-width="2.2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5.5 5.5"/></svg><input id="tpSheetQ" placeholder="Recherche…" autocomplete="off"></label><div class="tpsheetlist" id="tpSheetList"></div></div></div>
+<section class="screen" id="lsScreen">
+  <div class="lstop"><select id="lsTown" aria-label="Ville"></select></div>
+  <p class="lsnote" id="lsNote"></p>
+  <div id="lsList"></div>
+</section>
+<section class="screen" id="lsView">
+  <div class="lsmap"><div id="lsMap"></div></div>
+  <div class="fondbar lsfond"><button type="button" id="lsFond">Rues ▾</button></div>
+  <div class="lsinfo" id="lsInfo"></div>
+</section>
+<section class="screen" id="lsCarte">
+  <div class="lctools">
+    <select id="lcVille" aria-label="Ville"><option value="">Toutes les villes</option></select>
+    <button type="button" id="lcFond">Fond ▾</button>
+  </div>
+  <div class="lcmap"><div id="lcMap"></div><div class="lclabel" id="lcLabel" hidden></div></div>
+  <div class="lcfoot">
+    <p class="lchint" id="lcHint"></p>
+    <div class="lcbar" id="lcActs" hidden><button type="button" id="lcOpen">Ouvrir</button></div>
+  </div>
+</section>
 <nav class="bnav" id="bnav">
   <button type="button" data-nav="home"><span class="nico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 6.5l6-2.5 6 2.5 6-2.5v13.5l-6 2.5-6-2.5-6 2.5z"/><path d="M9 4v13.5M15 6.5v13.5"/></svg></span><span>Territoires</span></button>
   <button type="button" data-nav="prog"><span class="nico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="M8.5 15.5l2.3 2.3 4.7-4.8"/></svg></span><span>Programme</span></button>
@@ -3567,16 +3635,24 @@ function knockLayer(ring, o) {
     initialize(r, op) { this._ring = r; this._o = op; this._t = null; },
     getBounds() { return L.latLngBounds(this._ring); },
     onAdd(m) {
-      this._c = L.DomUtil.create('canvas', 'leaflet-zoom-hide');
+      this._c = L.DomUtil.create('canvas', 'leaflet-zoom-animated');
       this._c.style.position = 'absolute';
       this._c.style.pointerEvents = 'none';
       m.getPanes().overlayPane.appendChild(this._c);
-      this._full = () => { clearTimeout(this._mt); this._mt = null; this._draw(false); };
+      this._full = () => { this._z = false; clearTimeout(this._mt); this._mt = null; this._draw(false); };
       /* pendant qu'on fait glisser la carte : le trait suit (sans le calcul des lettres, refait au lâcher) */
-      this._moving = () => { if (this._mt) return; this._mt = setTimeout(() => { this._mt = null; this._draw(true); }, 80); };
+      this._moving = () => { if (this._mt || m._animatingZoom) return; this._mt = setTimeout(() => { this._mt = null; if (!m._animatingZoom) this._draw(true); }, 80); };
+      /* v55 — pendant un zoom (deux doigts, +, −, double toucher), la toile est agrandie ou réduite avec la carte,
+         au lieu de disparaître puis de réapparaître ailleurs : le trait ne saute plus ; il est redessiné à la fin */
+      this._zs = () => { this._z = true; };
+      this._zoomed = () => { if (this._at) L.DomUtil.setTransform(this._c, m.project(this._at.tl)._subtract(m.getPixelOrigin()), m.getZoomScale(m.getZoom(), this._at.zoom)); };
+      this._zanim = e => { if (this._at) L.DomUtil.setTransform(this._c, m._latLngToNewLayerPoint(this._at.tl, e.zoom, e.center), m.getZoomScale(e.zoom, this._at.zoom)); };
       m.on('moveend zoomend resize', this._full);
       m.on('move', this._moving);
-      this._tl = () => { clearTimeout(this._t); this._t = setTimeout(() => { if (!this._mt) this._draw(false); }, 250); };
+      m.on('zoomstart', this._zs);
+      m.on('zoom', this._zoomed);
+      m.on('zoomanim', this._zanim);
+      this._tl = () => { clearTimeout(this._t); this._t = setTimeout(() => { if (!this._mt && !this._z && !m._animatingZoom) this._draw(false); }, 250); };
       m.on('layeradd', this._watch, this);
       this._watch();
       this._draw(false);
@@ -3586,6 +3662,9 @@ function knockLayer(ring, o) {
       clearTimeout(this._mt);
       m.off('moveend zoomend resize', this._full);
       m.off('move', this._moving);
+      m.off('zoomstart', this._zs);
+      m.off('zoom', this._zoomed);
+      m.off('zoomanim', this._zanim);
       m.off('layeradd', this._watch, this);
       if (this._base) this._base.off('tileload', this._tl);
       this._c.remove();
@@ -3606,6 +3685,7 @@ function knockLayer(ring, o) {
       c.width = W; c.height = H;
       c.style.width = size.x + 'px'; c.style.height = size.y + 'px';
       L.DomUtil.setPosition(c, m.containerPointToLayerPoint([0, 0]));
+      this._at = { tl: m.containerPointToLatLng([0, 0]), zoom: m.getZoom() };
       const g = c.getContext('2d');
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
       g.lineJoin = 'round'; g.lineCap = 'round';
@@ -6644,6 +6724,596 @@ else {
   setInterval(pullGifts, 20000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) pullGifts(); });
 }
+
+/* ===================== v56 — Territoires (lecture seule) ; v57 : Carte, liste des fonds =====================
+   Comme dans Territoires, l'appli du responsable : tous les territoires (v57 : « Non attribution » enlevé, le statut est
+   déjà dans la liste ; « Carte » à sa place). On regarde seulement, rien à modifier ni à supprimer. Un territoire s'ouvre sur la carte avec son contour ; « Demander ce
+   territoire » remplit la demande, qui part comme d'habitude. La liste (attribué ou non, date de retour, jamais qui l'a)
+   arrive toute seule de Territoires, par les mêmes relais que le programme. Les contours sont dans l'appli (sauvegarde du
+   25/12) ; un contour changé ensuite arrive avec la liste. Les autres écrans ne changent pas. */
+const MT_BASE = [["Bihorel","1","Tamarelle","obylHunxEuA}BmHkOq@aBWw@W}@aA{D]iDKq@GaAOcASwBI[q@aBIFiAtBaBdCuDpGmHzLhBzCb@bADRHr@\\|D`CjNf@rBf@hAh@v@dJtK^jAxKsL`G_KXh@j@{@oCiFW\\"],["Bihorel","2","Hyppodrome","}izlH_yxEmAzDWSOEI@GNsAbGeAXENf@bHu@c@oBgH}@pAmA{DGc@eB{Gf@Bx@TRJd@i@`A_BKUHc@\\LHe@AaAIo@Mm@aAyBHI[oBw@sBgAaBg@eAfDaFl@KdClHnFzLhBzCb@bAF\\"],["Bihorel","3","Sainte Venise","im{lH{rxEvI{LrAjDdCvJFb@lAzD|@qAnBfHt@b@XfDXf@tDhIbDvG^z@\\z@Nj@RhB?LGTsG}GaAy@aAg@qMyFoBeA}@w@kBsBeBgBlFsIuFsGkBsA"],["Bihorel","4","Georges Liot","eizlHqwzEfEbEjC|C`B`CdB`EKJmAxBwBhDiD~F}G`LoF{LrCoDpEmFuFsN"],["Bihorel","5","Les Sapins","{yzlHwj{EtOdR}FhHtFrNqElFsCnDsCmI{AgD}AiDeCiE{DiIvAw@zByAtAqAdAsAZi@Nc@Ni@Js@@w@IaB?q@"],["Bihorel","6","Bihorel les Provinces","op{lHw~{E`@GJPR@RRtAz@p@PV`@zA`A`A`AlBvBxCpD?p@H`BAv@Kr@GTK`@Yj@sAfBuApA{BxAwAv@yAwC[_@OMUIwABGk@a@oCYiAu@{BaC{EIeACcGFS?sAh@ANIbACHD"],["Bihorel","7","Maréchal Juin","ku{lHox|EdBGDtEDpAbAFBnCq@BDhEBRFVZj@J^GRWPQBwBFGHcABOH{@@@tAFPBbGHdAIJKDe@@eBc@kCy@q@k@g@o@OWi@aB}@mDe@yAeAsDVSDU?IAIg@k@E_@Bi@L[`BuAj@m@P^l@Zx@i@tCwAvAoC\\[h@Q^Nz@ADDNj@"],["Bihorel","8","Hauts Grigneux","mp|lHk`}ETsH@gBAqAEeBU}EB_@Lk@@OGYOOMYc@eJj@e@?WxBSb@AfCm@nDc@aAdMOnBAp@Bj@Nz@@r@lA|J@X_C`EuAlEa@r@GD"],["Bihorel","9","Les Chapitres","gr}lHwg}EnCiGjA{BbEoFFFP?LQLGtPMBNHNHDNCFGGt@T|EDdB@pAAfBWvJBrCDtACPFvA?b@AXORQPcCtAaCqDa@c@_Au@uGiE}BcBeBcAuAmAcAmA"],["Bihorel","10","Les Clos du Chapitre","{z|lHus~EPC^[Vm@Ly@BeAQm@k@COeB@wAEeAcAQ?oCHm@Jm@t@N`@@J_FX?@{@MIBcAhA@AdCzABC|BU`IAtA?lCD`CtA~XE\\OXoF@kHF[?IEMSMAIDGHCLANBNDJCF_EfFeArBaC}Bq@tAwAhDwAcB{@}AWyB[cBQq@`@mEk@uF{@zAQ`ABtCGjA[`Ao@x@wAr@MCGMYoBYoA]aAc@gAa@e@}AuAM_@q@wCIy@dAaBrAzAdAnBZ[b@{@b@q@QQaCiD@K~@qAlCgEzAqBgAmG|@u@bC_B~AnD`GeDh@j@t@~Az@{Bl@Ad@qAEm@lA_BbBbDxA~FHr@\\dB\\lAnAhFN`Av@X"],["Bois-Guillaume","1","La Prévotière","e{{lH{|zE}@hDzC~EfBjCf@z@rAdBnAfCfA~CRv@jCnL~BzJX~@wIzLITjBrAtFrGmFrI}O}Pm@i@_AkA_FiF{H}ImDsD_L_LJs@TsBZmGRmNFwAVkDd@iDBa@\\iBjFwV\\qABc@DHLHRANUHc@HOl@c@VYf@c@\\QHSJIdArDd@xA|@lDh@`BNVf@n@VDP~B`@tAnBbI~AvB"],["Bois-Guillaume","2","Mont Fortin","{m}lH_oxEfBqCn@kAZq@Pk@`@}BXuBt@eHV{Ct@gG~K~KlDrDzH|I~EhF~@jAl@h@zVdXp@j@nBdApMxF`Af@`Ax@`KlKh@n@|@rAzFnKPb@HZBt@Ep@{BhMsBI{BmD]m@qAuAUES?gAc@SCP`@@NCL}DxEXfADjROJeAxAeAdBMVODcHfF_DrBi@HO@s@Ia@Oy@g@mDuDcLsK[a@KUMa@Gm@WeD?_@EWOw@Wy@Qu@GIMAGHCJE?a@WmDaByCaCyBy@eB_A_Ao@o@u@gB{CWUIAGDWv@Qn@Ib@]NSkC}@gDkBeJoAgI[kA_@iAqAsBUq@Km@_AkIa@yBk@mBBm@S_@CK[a@sA{@k@e@"],["Bois-Guillaume","3","Les Boquets","o}_mHygwErNsJf@G\\FPCNOJ_@?YEWKS^ANIzBqBdAiAjHyLdAO`FLx@LxBn@lAVp@Hd@@pFCtCYjCJLNr@d@dAz@hAr@Xn@b@hAd@`B`@xB~@jIJl@Tp@pArB^hAZjAnAfIjBdJ|@fDRjCQ@gBg@}@g@s@g@kAZeCV{ExAgAHoAC}@F_BGmB?uDRgB^sAHw@?@Yo@]y@a@}@K]nBUh@KNu@l@MFK@c@KWBW?]Os@q@}@sAc@_Ac@oAU}@oBoJsEPMrEiKG_FQy@?G`D_C@DoDiRnBqDaA{Bn@YcBy@}DYeBFSBw@Fg@rD~@AkDfDoAfAi@nAc@zAkAZ_@n@wAtAoBjBo@^@"],["Bois-Guillaume","4","Les Portes de la Foret","}namHet|E~A~ATN|GfD|@t@nA~ApAmCfAD^\\a@t@c@UeAfCbBfCX^\\V~BdEfBlC|AzCn@~@|@}BdAuDlCyHR]xCjC_@pAkDbIqBxFHHd@Pd@LR?THZThAtAfHjK~AjA|FtC|@^j@PdHlAVPLP?RFJIf@aBrJKr@MhBCpDB`A@PTlArBzHN`ADt@A`ABj@f@lEhA|HB`@kHxLeAhA{BpBOH_@@MGSWEOU}AOgCCyAEoMIsBOaBSoA]cBsL_g@_@qBSyA_@}@eEwDq@kA{BaCy@qAeBmBcByA_@QqBkDqDoF_BcBsCuBO]UMeE]}DBe@FK[?{CIq@NIdBL^GDoAVkBGsCJ}B?gB"],["Bois-Guillaume","5","Les Vikings","kr~lH{i{EzOzOxWnYvDlEf@f@u@fGWzCu@dHYtBa@|BQj@[p@o@jAgBpCwCfGcAs@MOkCKuCXqFBe@Aq@ImAWyBo@y@MaFMeANCa@iA}Hg@mECk@@aAEu@OaAsB{HUmAEsABqDLiBJs@`BsJHg@H@HK@OGOjCuKt@gAlDsM"],["Bois-Guillaume","6","Herbeuse","uq_mHaf|ELQFYB_@CSHm@L[h@_Al@y@v@s@bAa@lCe@x@WtBgA\\WpDoDj@g@x@g@bBm@rAS`@A\\?~@HxCt@`P|IvCrAvBr@fIbC~AXzBRpAZd@Rn@b@pBxBLXCZDZCb@]pAkFvV]hBC`@e@hDWjDGvASlN[lGUrBKr@g@g@wDmEyWoY{O{OEVu@lCyIuHOHa@n@kBpG[DkBgB}@nEmF_Cz@cFrBcHCe@Sk@u@gE"],["Bonsecours","1","Mairie","urslHg|zEAHsAjBoAr@bBbJD~BJzADNBD@Rb@jCGr@BTE|EO?[HcE~D]z@g@`CQ`@QViHdHqAjAaAp@gDfBa@FSCSKIKUk@Mq@UeCFz@Av@EXGDOxAa@dDJRJ?FG`@?VLLZA^Q`@mAx@u@hALx@XJJ~@WRyC`ByAiBMi@Y`@yA|@c@Wk@|@KdAQRKBYw@c@FOFMA{@gCm@Gk@g@~AkD}AsBxAuDd@wA`@cBn@iDx@kDLy@@a@BeFFi@Nu@HULSVUpBi@n@_@|AeBj@u@d@u@vEgI@OHQJq@PKIMEOEG?eB@WdAaHf@}Bp@aCLBHKBUEOvAmEEK@OyEgDr@sCZiBPsA@g@zBwCLEHo@HaDGa@DqAr@Hz@eAnGrPR`@TTzAxBzBlPH^Pb@FtAFt@"],["Bonsecours","2","Route neuve","qdslHs_{EeDnEk@h@}@t@]PWD_AOe@BAh@LxBy@d@u@nAyA_InAs@rAkB@IO}DQc@I_@{BmP{AyBUUdBwDZi@t@gAvAyAtCqCFFFADMAGfHyGvA}AlDiDB@PED@HAFK@QHI?GrDuDNn@BPAXi@|EAl@F\\dB`JgCzDr@pQ?hCUnDG^gAlDIb@Ch@B\\Rt@o@rAmAyBOCY^eBrDSScB_D"],["Bonsecours","3","La Plaine","wsulHksyEIM?M[e@fAyE[{IrDcSt@yDPuAt@Nj@kBiA{@v@{DFQ|BGHQLw@^oAOeAIWoAwOc@iDa@Ak@_@e@iBm@Yg@oFDI~Ag@LEt@Ez@UbCy@BB^bE?Rn@e@xDgFlBaCZYn@k@t@DJDBNdJdRlA|C{@dAs@IEpAF`@I`DIn@MD{BvCAf@QrA[hBs@rCxEfDANDJwAlEMCMJARFP?Bq@|Bg@|BeA`HCp@@jACHFf@Id@K\\ANwEfIe@t@k@t@}AdBo@^qBh@WTMRQl@Kr@E|Cy@@aAEkAO}DqA"],["Bonsecours","4","François Herr","i|slHww}EbBsAJEhAy@rBaB`FyEHECNDXjB|FxD~KZfAtCnK?P^|AERKXmDhDwA|A{ArAuDpDURCGK?EH@LMNgC`CwAxAu@fA[h@eBvDSa@yIgUiJoRCOBWNQr@]x@g@BEjAc@bAq@~JmI"],["Canteleu","1","Canal","a}zlHkekEvGkPlBkDtCuEtBaDOi@tAdBAxAHv@x@IjA]lAeCr@g@VeDq@kCIcArB{CdBDo@xJB`AYlCs@p@MpAj@VK`G|@o@|@rHz@^t@RfANpADTqAt@Z`A]dAg@nBoCb@Bv@]LxALt@?t@[v@mAfByAdBuApAoB`@w@a@Ej@kDbDmA@q@j@Ej@i@M_Av@m@@m@yCyBjBi@h@qAJyC|@gDd@gAaAIgAu@OST[fCIvAgBKg@ZqAXo@DgAQmBs@mAnASe@mAl@wA~@qGlF_@NY\\QJuAb@aAb@_Ap@[^Uc@aApAeAjA_Ad@sHrCMNIC]JI}@QkEb@IZD~@UnBd@RuBN@PK`BkBvB{Bt@D`Ca@jBs@~As@b@]RW~A}CVSfAuBn@u@Jn@LE^c@NE`@|@f@OJSVCRMn@Ul@i@h@Ub@Nx@eAfAoC"],["Canteleu","2","Bizet","_o{lHunhEPKtAmA`AuA\\s@tEiMv@cBb@o@\\_@x@k@n@WjAyIbCrADx@t@`@RSpAx@hBZb@CtAx@x@dAm@^k@V[DW?AxWJl@@f@ic@~@"],["Canteleu","3","Pissaro","ekzlHuohEFY@yWV?ZEj@WrGwEXOj@Q\\AXCj@H^JXNf@`@\\b@b@|@Nf@RfAHx@Dz@AdFpA?d@VNPoFtI[dAIPKIKBIUC]?uCGOMEaDBoEA@tGyDJ"],["Canteleu","4","Mairie","oxylHiajEPWn@q@~@s@lAi@h@Id@Ah@D`@Ld@V`@^\\f@d@hAlAxD[d@Uj@I`@KjAAl@DbARdBL~ANpAV|A@RGb@OVwClAQJ_@Z{@nAOQe@WqA?@eFE{@Iy@SgAOg@c@}@]c@g@a@YOq@QYCw@Dk@PYNmA~@OSOaCWkALe@OuF|AcCxAz@\\a@`@^X?`@C"],["Canteleu","5","Reinette","qvxlHeefEAmCDMjAiBL_@JoAJ{CLSIcB@w@VmJBONeFBiBHmABcABoBAkAEs@g@wDC_@k@_EQiBKCEM@QHK{@aHMe@mAiDc@w@gBqFYNwDvAoF|Bq@f@{@nAoFtI[dAIPBNCXKHE?KGSb@ERCTl@`Y`@tj@AdAjMO|JGlDG"],["Canteleu","6","Victor Hugo","wkxlHiyhE@nDD^DTRd@FHXRsAlFeBqAuBgBSACSGEGA{@aHMe@mAiDc@w@gBqFYN{DxAWKUO[kBQoAWyAWyBAeAFcAl@cBXc@TQVK^GRKpBHnAC\\GZUTWVe@Pc@Ls@JgCKgDX?`@Nh@fAhBdAb@zBbCdI?`CjClId@~E`@d@d@\\@^e@pBIFi@SO?Sd@QTg@d@"],["Canteleu","7","Versaille","krwlHgwhE@\\ETIRo@U}AtCSfCe@IOp@]|@x@hBJn@?d@c@vASxC]KsBYaCiBqAkAs@c@cAaA_@SgA{@rBcIRyAN{Ap@}C`@wADEv@Z|B^NYbAEXz@V@XNj@~@jAr@v@s@Ja@XOr@fA"],["Canteleu","8","Président Sénard","wnwlHqdhEjD|EP\\~Bp@f@_B^uAfAPH|C~BdAPpALzA?nBaBxBe@~BUT]l@q@lBGHu@~C}@vAQw@aAvHc@A_D_BQlA_Ae@y@m@qEbUg@tAgE|J]dAS~@UdBo@jKKbAEx@KbAKLGQ@uAIaEOkBgCoReCcScAsHO}ACs@@w@VmJBONeFBiBHmABcAB}CGqAg@wDC_@k@_EQiBFEDMR@tBfBlDlC^RbA`Ar@b@xCfCx@l@HBhBT\\JRyCb@wAGi@dAYt@xAx@kAz@b@"],["Canteleu","9","Olivier Poullain","gkwlHa`hEsAmB_AgAEY[Gk@m@[g@KYEWEk@@q@Hc@Ri@jAuBRs@F_@FqAIkAKk@Sm@uIoRe@qA_@wAoBmKMmACm@OY_@aBO[_EsH[U{AcDgAqBaC}CqEwFe@g@]k@_@e@a@eAPN^g@Fc@bBt@bHxGd@rB`AL~@Tr@Pv@Zj@d@nD|D~AhBbBnCdAzBjApCzAjCj@lA|@~B|BrE^d@AJP?xE~Cn@r@r@dATRp@VLJXj@Vt@TZPh@l@dA`@Dr@nALLjBjCmAlCCv@y@dCw@jBUIe@m@aBcDiAmAkAJSLgA|AcAnD_@`CEx@"],["Canteleu","10","Pierre Bérégovoy","wuvlHiqfEqAcE\\m@t@NdBxErAmB`@a@r@dBtBuBt@v@v@|Av@KdBtB|@NtAkBb@L\\Yx@?bCHYdBj@\\?jA^LXoAv@?UzCGhBd@|B|@fCdCfEV\\Id@eAdB}@fBKVMJ}A[}AgCYm@{@fBwBxDo@xAEBMT{IuJc@e@S_@Wo@kCwI[c@MDECGIAQ@KCo@@IoCuIe@d@Ok@"],["Caudebec les Elbeufs","1","Félix Faure","smxkHgthE`@d\\?pGZ`HDVVf@q@hAeA|Cs@zBSjAk@`FKj@a@hHm@bHIBEJBPFFCl@g@|FeB~N?ZORWl@gOyGKm]@e@iHkBgTmFUo@G[FuF?yBa@wTC}CB_@JY@OG]OSWuCMcDGqDCmGLsIBGHs@NMDKBMA[xGyCFLH@HGBW`GcCDLJDD?HK@Q~AInBSvBs@nB[jAMXMRUJWJq@\\AdAoAZQx@OtJXTKpC`Rl@rFDLWx@b@ZF^Cj@Mb@MNPN"],["Caudebec les Elbeufs","2","Émile Zola","k{wkH}bdEqCmFwAaCcAvDeGgEqNmJjAoCNS?[dB_OZmDN}BHCBI?MAGGEl@cHTkEFm@@_@x@}GRkAr@{BdA}Cp@iAWg@EW[aH?qGc@i]EODcBKg@g@J?S\\eAT{@bGcXZRPtDF~@Hh@b@hBbA`Fn@nEh@~Cv@zA`A~@~A~@Z^Rh@r@lDPb@pB}CjOsYdAa@j@fBh@`Af@t@bBvAxDnBz@ZAnB@b@Ij@Dd@K`@?^Gj@Dd@QrAUpFBb@[xDCvBOlA?fAKf@]`JMr@Ar@h@j@tBm@~Ai@@zARrCWfCcAtIL~Ac@dC_BjIsC}BMA_Ag@IBeCjJtGfG}Bn@gH|@dBxDcAvD{CnAwAjADRr@x@dC`Bk@d@kD~Bi@w@kBpEKj@cAVm@n@u@dAY|B[pBIDsAHU^"],["Cléon","1","Joliot-Curie","cc}kHwqiElAnG?fAN|Cq@fA_C|@jFn\\xAxKh@cAn@lENj@dBeA~Ak@ZAL|@`@TXrBr@_@BFrBfKBTeQrLcHzDiCkE_AqB_AFEDk@LkCrAkBnA_Ad@iCxAQ^KnBAx@bBfGsDhC{D`DSc@aAoDc@}Bc@kCo@}E}C|@[wDScDm@cFoEpASeBAgJeAcJ}@DyAs@y@iMcDbAm@kIwBRWLe@{CUkB_@HKy@ZIUkB@K`@XpAAPEa@cEWm@hGaCEg@b@QqAcIc@{AgAkGJoA@uAPInA{@NSn@jA\\_@HRK~@zHgEXjBXxAoBx@KbAKbCzE|HPPZEAQDc@`@}AZ_Bx@cGV_Br@uC|AoEZgAh@_EPw@P]NU`@[hEeB\\IjCgAzAw@NpAdBjKh@lDVrBv@pIbA]nEmBdCoAbBjI"],["Cléon","2","Bédanne","up_lHuamEgDz@qKnBAVEHOHJdB|BtUdAtLb@dEb@jFFtAEdACZGFER?bBWzGEfBSbb@g@|XfBKb@~HqCv@CRZ`DAJ|@~GhAjF|@vD`@fAcBhB[XyD}H[_AsAoESqAW{COwB}AwQO}BOuWc@cO_@eYIw@kA}FSuK_@yGWcA}@oNP}Bm@sFc@{G}AyNeAaIo@aH[{A[oD_@mBm@yEFO~CwBPF`A~JbDtOX`@r]}HVABJ"],["Darnétal","1","Mairie","aqwlHcx_FjCvArGxERTj@DzAx@rHfG_@bAKt@CVA|DNjAH\\AzCi@r@R`ANl@b@r@\\z@j@e@pA{@u@{B\\eA~AkFpA~@^[Kh@o@dRQdAEPKVi@|@Gn@P~A@r@q@`UKfHDv@K|GUJIKkBSGKICKFERKKQCm@Ca@Im@YY?[PIVQKi@L_Cy@XeF@m@}Cwi@e@_F}@mDUeBEy@@YGWCa@IgDO{DIu@QuCc@yCJKBWAMyB}E"],["Darnétal","2","Le Clos d'Aulnay","kiwlHim~E`@zAd@~E|Cvi@Al@e@xIe@hHSt@QFGLMj@MROJUZ_ChAcAX_DFs@H_BVuAb@[CXYJg@Hi@PBZAPIl@q@|Cu@NWBYCSEQKOU?WIqATGm@YSPc@dB_C^aBe@_@uAyAr@kGA_HCS@qBCaCBS?q@Dq@@{Bi@iGOw@Yw@i@uBIs@Pm@R_Ah@eAXc@`Ay@n@QlAEJEdBX"],["Darnétal","3","Borel","sswlHux_FXRV\\fCvF@LCVKJ\\vBFn@NfC?`@En@?ZDXR`@DfAJ~DH`@?h@HlAN`A\\vAw@z@cAQgAEq@Do@Ri@`@W\\]j@q@s@e@Uk@g@c@i@cEsJQIYYOC[Ye@m@cAo@qAm@m@i@r@sDb@FAGHq@n@V`BuIt@eEyBuAGIC[@c@T_@dCkB`F~AvCdABLIl@BJ"],["Darnétal","4","Muchedent","u{xlH_t`FnA_BS_At@y@zAbDAx@k@hCLrA@`B|ChAvC`AhEhADLQxBCj@DZTHAb@?RJPxBtAu@dEaBtIo@WIp@@Fc@G}@rEoDg@eBq@sBcB{B}AgBuAi@QaAQc@T}@TqDfBK^I|AKh@gAnBSPmABq@EQo@UQkB?QFiD[_@Tu@Xc@w@@UNUfE}FhAk@~Ag@d@[LWXUTB`@W|A_FBa@f@kACk@QeA}CuKcAG_@mCqA{Ac@TWp@iBHLeECOC_DCAPy@n@yBj@gBXs@Z^dAkBx@|@DKn@}Cx@gD^Pd@l@xBhBdA`D|@y@hG`Pf@hA"],["Darnétal","5","Vieux Moulin","}vzlHgzaFyFaCDGAQrA{Ix@}HjC`BpFzEpF`C\\\\P^FPFf@@fAZc@pAjCrAb@Zq@NCb@Xl@f@It@nAbDr@V\\XpCP^R@DmA~FEF]pA{@y@}@xB[_@Yr@k@fBo@xBQx@e@OM?GRC`@Ml@MCEIHu@b@_@R}AEK_CgCoEiFyAmBmBqB{AoASKk@c@cB{@[I"],["Darnétal","6","La Table de Pierre","mtwlHq{bFHxEDl@NdAv@pDdAdBnApDHf@Hz@JhJ?|DCRIZJLJT?VQd@gAdAWp@If@x@Bf@GaAtMw@g@IzCr@lBStBtCtF~@OT^SZxAbCbAzAPp@\\p@Q\\iAw@}Ac@mBy@yAgAa@GiAAg@Sw@Ic@d@sFaDeCcBq@k@eCa@oCrAuFcBu@]Y[?q@VsA\\kCdAgCjA?xAiEZi@r@cBFaA`@kAm@w@`AkETEvBsGf@gB@QdBc@LFZGbEgAiCeORq@nD?LcAk@uE"],["Darnétal","7","Jacques Rousseau","mpwlHwibFc@q@IUq@cDOeAIyAGeFHs@D@LGDOAQIQQ?e@OiATG?CGUyGKaIiA{B_@aD~@qB~AGNBdBIBw@b@FR{CDKx@DzDl@nB`@tCf@rCt@BLBlBp@dX@|JFr@CzBqF_A{@UgBWuBQs@XErCKdDa@nAINER"],["Darnétal","8","Briqueterie","wuwlHyvgFAuADc@JU?MOyC}F{@rCvb@eAfB|Dv\\cBTN~KbAfD_@`MwCCSfAeAn@o@MZz@Bl@_DtA[TQTOVMZMt@Kz@OlCKr@UbAO\\zDnAQhCfFJ~@qB~AGNB|AQJwCBgBCeG@y@DeAJ{@Po@Rg@f@aAdKjEpGek@{F}ChAeI}Eu@WeCeAK_AjAkBw@"],["Darnétal","9","Saint léger","qjvlHmi`FpB}DV[ACDOR[Uo@t@}Ap@W@_ADo@Fi@J?b@aG^_@Ic@?KDWRu@`@{@f@k@b@s@Tw@Fu@Bs@Gu@o@mEGkAI_E?iADqBFgAHu@XqAb@{@N_A@}@K_Bg@_CMqASmDAc@@]DIFGxASbAKbAAv@_Dl@uBVz@bEeDjJtM|@wCnElEzA{@`Bl@tIbMWvO}NuD{AGgF}Bi@xCYzB?f@a@fFe@|EoCjRbAVn@RPJcBpJe@]{AjKjCxA~@t@p@qARi@h@l@FP@Z[nCUbCAt@DXUtBWvAQ|AUx@Q~@y@bDmBjD_@xAQx@`AbB`B`DxFzIdAjBi@fCeIoBUKMiAw@@eA~@gB_C_BbD_Cs@mBc@eApCCvEGvCkAo@a@yEiBkJuAyEOy@MMyBsDaEeFiDqCmC_Cb@yCz@wDxD}CxBwGtA}AvAoA"],["Déville les rouen","1","Paul Doumer","_e{lHa{mEBWJ_@YeAAmCNEzAL@l@xAC?}@pBBx@P?Vt@Z@b@ZMHa@hBIGi@LoA|FwAd@Af@fDJX\\zB`@bAnAhAHNJd@Dh@CH}@rAGRTzB{P`HgA`@K?kBv@I?]Jo@XQPSJeGbCi@kEGiBLsAFKXwA^[VKPUoAII[o@m@s@a@g@IQaBGeB`@G?WfFcA"],["Déville les rouen","2","Grande Carue","{czlHqgmEd@rI@|@L~AC\\Kj@o@f@y@f@_@NwEtCu@dAmA`Cu@tB}@lDiAlCqCnFWXOj@Yv@a@p@a@j@SPk@fBuAtBo@x@oD`Ch@`B_@^m@z@Mi@Yi@qEmE_CcIG]?q@RUHe@UQNsDOc@ZEr@a@HBDLFABKCKL[Oi@cBqK?QWoBWmCEMKiBrMmF`C}@jJ}DNEd@Np@w@|Ak@x@?\\IKE?WfAg@~Am@\\SlHuCN|BB~@"],["Déville les rouen","3","Mermoz","s{{lHwlmEv@QP_AGa@NMKa@pBeBz@z@TGr@qAb@RhA]Hf@?v@l@Jr@`@n@l@HZv@HALGLg@`@YvAe@l@V`Dh@dEmSjIcAZkAf@SsAs@qCd@mB?e@IuAI_@L}@h@Q?y@z@s@i@sCBOTa@pCe@"],["Déville les rouen","4","Morin","ie}lH_wlEl@Il@S`Ai@\\qAv@e@hBu@tDeAh@CEm@Fq@TWL[?kB^q@JDAkBb@y@l@i@Zd@p@rAg@ZVjCHT^vAJHJ?x@e@D?DBXtAD@FHFCxAKTtAHtA@ZCRc@bBr@pCRrAqGnCeHpCiHhBq@BeAXa@ZmBf@m@cK[gEJUFcAAa@JY"],["Déville les rouen","5","Blondel","yz{lHqplEDLVlCVnB?PbBpKNh@MZI?CJOAm@^[DNb@W`GKDO@yAIcCgA[Ia@?e@JcCbByOtLyAdAeBt@sQ~GQcBAiCGgAMw@iAgFKq@K{@E_BQoLB[n@U@Uj@OxA_@h@GvBq@bDu@nDaAf@GnA[VMhBe@f@Gn@QVMdAWtBu@pB{@rAe@LDd@Cb@q@rAk@bBk@d@Y~CoA"],["Déville les rouen","6","Monfray","qm|lH{{iEg@Ru@Dq@TU}@WwFUIoFcA}Aa@QSQCMHG\\Dl@Jj@C\\NrC@xDDn@?N~Ea@pAO`AUj@CfCq@Xz@kCpBc@Xe@Ts@PHfBCJyAvAqACeAPaBi@SNi@R[iBo@Wy@F]@c@I_AD]ZUHa@IKK]}@KKQgBOq@c@w@iCyDs@eBe@cBoA_Ig@A?_AWqAFEJOnAkC\\kBnCsBNp@Lv@B^Bf@@hCPbBrQ_HdBu@xAeAxOuLbCcBd@K`@?ZHbCfAxAHNAJE?p@F\\~BbIpElEXh@Px@Bb@Ax@I~@A^}GvFaAPcBb@y@Zw@h@q@j@aAnAeAjA_Ad@iC`Ac@@"],["Déville les rouen","7","J.Hué","gf}lHcllEd@dIU?_@Hu@V{Cv@_XvGeATkAwOQuDHJp@A`BYbBe@RKJIn@eAhA}AtAwB|@SvAg@\\XRX\\P\\f@|Bu@v@a@l@RNKr@Y`@[l@J"],["Déville les rouen","8","Fontenelle","qx}lHo~lE_@hBk@pAsB~CiA|Ao@dA_@TaAXcCd@q@@IKPtDjAvOkQlEW@u@Ok@UiE{BHa@@OF_I?_AEmAxCFj@Hh@kAvCiJ\\wAXc@Vj@dA}CdBwCh@s@l@cAm@_AHQxC{EDI@[VIHI|IoN|GiJA\\NlAAXm@pAeA|Dk@zAa@t@IVMz@g@f@_DpGYRILITIh@`Ap@pAp@n@c@Dz@jAF"],["Elbeuf","1","Pierre Noury","eizkHi{`Eo@pCI?{@o@V}ALyAd@kBYCgCf@aD~@cCz@wAtC{@oAuAs@]YcAcAAGr@eBr@uA?m@gAO{EfCa@uBd@e@LGL?JGFSBs@J[^o@Xq@fCaEdAmBl@kBPUJi@AKf@iC~AmGVu@VsAd@_DDOLSh@FdI~Dp@l@bAr@vBfBPXnBrA`@^RZRj@lA~FX`AP^r@z@@TFPLFDARhFd@PR\\LLVJMhC}@Q]xIh@l@P@NT|@GOhHs@hA?vEEZVnBi@d@_BZn@hAVXlBzAnCpB^d@DFg@rAgFmDcC|@uAxAuAj@{@bAyAxCORC{ALw@Vo@|DcHaFoKuByRmBC"],["Elbeuf","2","Stalingrad","mkzkHqhfET}B?{BTIfTlFhHjBAd@Jl]fOxGeEpJoCxGoChFMOO?EFEFATFVmLxS_@x@cBpGYbBQjAYzD{AvLwBgBcAs@q@m@eI_Ea@e@GSCc@NwCPqBV_B~@eFLUDs@PK^uDBEOGj@wKFa@FGDMAOCMAgAV}MFm@BKLM@KCUGIC[GkCAcCB_JFiBDYF?DE@OAu@F}@EMI?C[?iAb@cO"],["Elbeuf","3","Jacques Prévert","uvxkHis`EgB}Di@{Ae@y@w@{@_Bu@iBo@{@b@y@QoAeAsA_Ak@YuAuAcBo@SiFLIDQ@MGYOIK@IJq@w@OYSu@mAiG[w@W]QOuCiBzAwLX{DPkAXcBbBqG^y@lLySJFD?LIDWASnCiFnCyGpCoGpNlJdGfEbAwDvA`CxBbEHt@CN_CvEGVw@|@KFyEs@Ed@kChBiAdAU^kBfEKHK`B}FrHBRNp@dDlDXr@}BnGm@jARv@bCtGs@nBCfBcAYc@ZcCCkAXe@fBg@pAe@PEJN\\fGtAtC|AAlAWdAB?An@dAf@^Cc@~Bz@fAfBrC]tB{ApC"],["Elbeuf","4","Saint-Cyr","yovkHiwaE}Cc@}Ac@wAq@cDgDwC{DkFhBUi@Ki@Iy@q@gI[mBy@aJUqAaAoDgBn@_AmDcA`BwAIy@}AGeAq@dAe@[_@DQTg@|@MJQ@}@Eo@a@?QbA}Bv@u@xCaCd@mAIaANSb@u@h@r@jAiBk@{@l@qAn@o@@}Bb@mA^sA|@eB|AcFrB_G^o@To@n@g@nBiFrJiSj@~Ag@bBnGxFaFv@iDjApAxB{AxFwEjCxEvCeA|@cDtBeAfACTn@|MG\\NvBDxCA|@Hn@dCh@pA`@|@`HlBbCC~Fy@xAMd@aAlCD|@|@fC\\f@jBvAoAjDv@p@TXVN^Mv@TP\\fFhBKvA"],["Elbeuf","5","Buquet","edzkHmp}DUkASqAE}@AuD[mD?uA`@uAVoAj@}AR}@XaC\\gDJyA@wAG}Ai@kHCsALw@Vo@fIyN?IBGBCDBBJAFn@hAVXlBzAnCpB^d@LVNjAAr@OlAkBlLWnBsCde@C`BHlB\\`Bl@vAz@pAlDxEp@pATp@RPP^`AtDg@^LpBCnBIn@uA~Fg@bBo@xAgFbHaGxIw@fBkEdPOq@mAgLAy@DeBB_@`@kCcDY{@FiAIQQ]gAy@mEk@gDmA@aCTkBV}AqK]mAc@mA}@aBUu@BMAOEGGCCQCw@d@qMUaD}@oK~DiAj@Zn@oB`@k@tDS?vAITJBl@_A|CpG?`AVMh@uBvDdE\\r@"],["Grand Couronne","1","Granet","eqhlHa~eEHP~AXHDFHf@?f@XjE|CnY~VzBbB`A^P`@{AxCsB|FCCIDAJBJy@~B]l@n@`@fBjB\\b@nC~BoDnK{AgC[]]UaBxDaBt@a@V_AnBuA|BQP[?yEq@w@Sk@Sk@]m@k@qA_BsEaDqC}BW]MWUcAUmBOw@Qk@sAmCMeB}@RKEIMQq@@c@Be@Jg@fD_KR{@jB}F|@cEZmCF_ADeA@iAAkBOyC"],["Grand Couronne","2","Av. de la Gare","s~flH{ceEJKlA]z@IPBx@\\j@F^HxC~@fD@|FJDHhAlAXANElACdAlBpCvH{BzNo@|@Cd@GTIJSlB_AvAeApB`AbBh@bANKQWR[TTLQhCbEXd@GnBi@Ou@A}@HWCUMw@y@_@YcGuCeF{BeA_@sF}ASCQFKEEDMQi@a@qAmA}F}E]c@gAmAy@s@UK\\m@x@_CFDHG?IEMrB}FhCgF]Ok@Mu@]iBwAcDkCqKmJoBoBaDkCj@iB`BlBjAoDnEpDlFfDrBlDhBxAtCvBj@Zz@v@"],["Grand Couronne","3","Jean Jaurès","khglHepcEnDoKlB|ApAlAh@`@LPDEJDPGRBrF|AdA^dFzBeAnGzAzA|ArAb@p@d@|@f@nAt@pBbDfEzA|BFBf@dAf@fAn@lBVf@nAnDVdAXh@lCtHDPCN@FBDJABRbDrJaCtD{BvCaAiDUi@_@g@c@[SUi@{@c@oAeA_CqB{D{@yAyAsDa@q@m@s@q@kB_BwDsAmAgA_Ba@[_CiAqADsBS_BiAOQBQASCQGMh@gAOg@}D_D}@g@C[b@eBKQkBcBGOWBqAX[g@oBeC"],["Grand Couronne","4","Georges Braque","yvdlHaw_Eq@cCgP}^l@y@`CuDcDsJCSK@CEAGBOEQmCuHYi@WeAIaASq@IUg@e@Wg@o@mBoAmCGC{A}BcDgEu@qBg@oAe@}@c@q@}AsA{A{AdAoGbGtC^Xv@x@TLVB|@It@@\\HXPj@t@f@^`HdDGl@f@vAb@h@Tf@l@d@Zb@^vAPpAlAdBTvGbC|DlAbCz@pCDZh@lBHj@b@~AD^p@tB`@vBd@zAT|@j@tC`@vAHb@j@zBF`@ZxA\\rALn@b@zAHf@Pj@RhAy@vByArAuDrA"],["Grand Couronne","5","Les Essarts","a}elHwngEt@{GXkA|@GrAUh@_A^c@h@Tp@d@`Bz@d@ZtAr@pAv@xBxAd@`@pDdClAfBpA?TIh@NTN`@`@rHlErAbAz@{BjBoDpDzEVSbApJbBjMhF~^]j@Gj@ITaAt@KCUFOVUJu@NuBLw@u@{BRe@tAqBf@iCd@_Dx@]BWE[Im@a@W_@Wo@q@}Ba@_Ak@oBy@{BoAkCuFiK{MaXyAxBs@pAk@GwAuCoAKSa@BiCF{A?e@ZcEAEQa@_AgB"],["Grand Couronne","6","Paradis","gqblHw{eEy@~@a@FYCeA|@~AdGcAv@e@TQdCQPM\\mBdJk@ZSD]ZaFoCoDgAe@c@aHwf@yA}KmBeQaAkKzCoBzDsCtAeAxBoBj@]`BbE^h@xDtJzAbEjLpXl@pA~CzHF^AR}@hBqAzA"],["Incarville","1","Coquelicots","esnkHe|dFj@hA^tAAh@]lDTJI`B?RBNFRNPdAdAiBfAg@FcAQ_@xDMt@?RKr@S|@[tBtFhDdC`AVAEpBaC]eBc@aSqD_Dg@m@UqEy@dB}OJkBPCDO?QAGIIGAF[xA}QPy@Fu@Bs@A[P{BLeAXkA`CrBh@wB^aBd@?`EfBfCxAvDErBj@HFGb@i@tD"],["Incarville","2","Saint-Cyr","q`qkH_|eFH?VQ|Ao@^YhBsBJCDFDABIEKBGBKJIREnD\\VoADe@tDlA~ExClA|@nCbCrCNDF?HW|@|AI`ARjAh@hAr@tBjBYjAMdAQzB@ZCr@Gt@Qx@yA|QGZMJmCmAuCm@wJmEcEqAgB_AmCqBwBcAuA]W?y@Hk@PE]Qm@OOMCqDm@a@K]Sg@lBi@rA]{@e@w@qAw@Fm@m@]ZoBLOp@sBt@`@d@wAb@oBlA}E"],["Le Grand Quevilly","1","Sadi Carnot","iyqlHygjEqCdDaEhHrCrCTu@fEbErBzAbBr@hEjA]xA}@|CVtBSvAcErAGHZhAl@tDJ\\eBrFcBkB]~@GDs@@]DMFMLKPM^gBpKINOFgAa@}Ac@mCE[Is@q@e@G{As@_EyAYWs@x@SMk@g@e@k@p@gCCQS[cCsB_@a@k@eAmQ}ZY{@WoAKkAAmAHqDCyAIu@{CkRu@cAM[EYuBgWCk@@OF@JZhAwBt@rCdAvCvApC`I|L|@|AzCpElAvAbAdAfAv@jAn@zAd@~@PnHp@rB^`A^hAh@rA`AVVzAaFn@l@\\CrD_F"],["Le Grand Quevilly","2","Maurice Ravel","_lslHkukEs@_IEUKYgBqBM[Fg@FEJBXcBIIG[DWHQtEYfGiArBkBf@m@lBoBzBiCb@_@LLJ?JILHJ@|H?lC@jADRLbBj@rQpLx@RV@fG`EhGxDOzBQhA{@bEGPCX{AnHC@Qz@pDbC~Av@b@X`@`@^f@xBxDTz@BRCZsDxGMAKHCP@P_@p@aD`FcClEORMCOBIHS@m@SgC{Aa@]oBoBOIgV}Wm@[IIE_@GYSWSKSAYWwHoIOYiBsBw@u@kNmOCtCk@bBi@dAg@vA"],["Le Grand Quevilly","3","Alfred de Musset","}hrlHcjmElFcHrReV`@]@WRaBXBbA\\XNpA^b@mDl@}FbBj@bABdDpPlIvc@?|@ERATKZShAi@nC?DuCpNIh@m@tCEBE`@iGyDgGaEQ[a@]}QkLe@KEUL{@U[gDkIcBzB"],["Le Grand Quevilly","4","Henri Poincaré","qlqlHqfpEZLjBjANTxBvAf@f@hEnC|IhGZNnGxEtDfC|GlEwQx|@[h@O?Wa@mIwc@uIsc@]eB@[Ns@u@s@GQgBaJk@AwC\\AKb@aB"],["Le Grand Quevilly","5","René Coty","ounlHellEdBfAFVoAdJiAvDO\\E@aBYkBaBSb@[h@cCtCi@mA]k@_A_AsD}CiBoAeBeACMg@_@GSEGOCKDILCL?TDPI\\{C`K_BxEmCbH{@jBwAjC_BjDu@pAMNMBs@sAoBgD_@g@a@a@c@Y_Bw@gD{BnFuWbEgSBC`@kBlAwCFYPQFMDa@ASEQIOBw@vQy|@dSvMrMhIPdA\\rCRfC@n@E\\aGh`@D|@JXRRVNtANGxAfA|A"],["Le Grand Quevilly","6","Georges Braque","qpnlH{oiEt@j@d@TrA|@p@bAsBlE{BdEeB|B_BbBmAx@eBx@eA\\iATwALqAAiAcCYaBa@uAYe@[Sk@Gc@FqCz@cATqB@}@O{Ai@Y@{D}BkLkIkBoBkC_Co@u@i@s@q@sAQk@AO@[CMx@oBp@kAdFcIJCFGBI?QnDqGDEXBD_@AQHW|@sAbBeDrAuCx@oBlFcNhAoDzAeGR@LQPBRJHGdBdAhBnArD|C~@~@\\j@h@lATh@Z`AlAeAh@WNAjAk@JLb@fCfCpBoBtFmAdHuBbLZj@NbEFfCNzC?~@FxCHrBDb@HPNH~@?\\Pd@G"],["Le Vaudreuil","1","Bernard Chédeville","}qqkHkwfFWZ_ATMRGXCd@IBQNGHIZWNs@NaFHeAI}@U_Ag@c@]k@o@k@y@oFgJ]mAIe@k@Ko@iA{D{H{@qCCQBgAVoAjDyGNa@HDFGBKAMKGIDyAuCoJoQwA_Cu@_AoAeAkImEZgAtBmFpE_L`DiHf@}@?QSyAe@uBUs@Wa@WcAO_AMsCS{BDADICUDCzD}@J@b@HrOlFLBdBEZhC@|@FjA]Jg@COFMAi@Jg@f@J`@Dz@CfADp@CTGlATdA`A|BtAtDv@tA`AvBZp@`@tA^x@`@fArBjEhBvC]jAa@nBM\\]~AKj@AXE^Jv@bA`BeCnGjExFLb@tF|FhBxFrCtMRlBVhAGx@Gd@c@v@UXi@X"],["Le Vaudreuil","2","Edmond Mailloux","}xtkHsfhFg@EAXC?gDiA[a@Ws@q@k@UwFnAaSb@kFeAaAgEwEMWgAuAa@u@EC?]Rg@BKnHiG`A}@b@g@x@iAh@_Al@sAh@uAh@wBZoBPaBLyBBmBC_CWsFFO|CDtDOt@H~@\\lEzClEfBhDhAnA`@`@BlBj@RCLILCz@GJGFBDH?NEHE@RzBLrCN~@VbAV`@Tr@d@tBRxA?Pg@|@aDhHqE~KuBlFqFtPMh@MVs@zB[fAcA|Cy@hD}@vJi@RcCa@YYgB]WAqASmBi@"],["Le Vaudreuil","3","Clos Blondel","{ftkHo~lFdBbBp@j@EmDl@DjA{@L[|@`G|A~DEd@{@v@`@zKDL|@o@d@i@nAkApAxElCvItBdFb@hBOjDS`@UFIFIGKF{@FMBMHSBmBk@a@CyFkBmEgBmE{C_A]u@IuDNgCCUACQICGDALW?kHa@i@HSLcFhE_DdCwChC_@a@}@r@Pp@yBnBa@PmBcKcA{EeAaGo@}DxGsEPvCjBkApAaA`@IzANv@CnDLpFn@vB`@t@AREtBi@qB}NfJsA|DIH_D"],["Louviers","1","Tatin","mljkHuadFr@jKMJAH?R@FJJJ?@RZ|RExDCTO`AQ`@EFKEKFGVQ@_Bd@oH|BaEb@gCTM?OQKa@cDeUJMDM@[AQKQIIUAk@qEeAsHGk@?[~@OFEHLJ?HOAUh@QrAuB\\a@h@c@VQbA[j@]l@Wl@KlBNpACN@~Bz@x@LbDB"],["Louviers","2","Bal Champêtre","ytjkH{d`FS_@YcAGAO_@_@UoAsAcAO}DsByAk@EKAy@tBcXTgGBgBC}CgAoNhIy@nH}B~Ae@PABNRj@PvAh@bDf@hCVfB@X\\jGbA`NNjAPbC@jAA^CLBFB?BCBBRt@dAfFXnBbAvI@b@JbAN`@d@hE?ZJ`Ap@bG@ZALENARBJJJLVH`@fA|JCjMa@??lAyBFYaA_BNe@kEe@uD_B{CaA_GY{C}@uBk@wBGuES]cBiA"],["Louviers","3","Bruyères","aqkkH_h}E\\_AmAmBUg@B]t@uBJ{@jAuHBg@a@iB?c@PUN?dAa@\\@JLlB`EpCoK@O_AgAoCqCgBwBkAgAk@u@}B}BmBwBi@w@qBmByEoFOo@WyDtBqFRUJC|BrBrBtB~AxBvCpEd@XnAiB~@gCIm@uAsE?QJk@hEeLT]tAl@t@n@`Al@nDpAb@ZP^Rn@LNf@X\\b@|@wBTf@LnAEx@^Xn@tAb@b@h@XRXH~@Lh@Ft@?fARtD@`AFx@Aj@D^E^WTUh@_@b@IVcA~AK^[d@SfA@TKX]vBGnAAx@NnABx@RtAVNbB|AFTO~A?d@EVe@~FQFo@Ko@F[Uq@GaA[}APMJS~BGbASvA?\\Oj@@VK\\GnAMj@MvBW`B@Xg@hE@XMn@E`AS|ACt@YzB?XMj@?XIZQbCU`@oArA[h@_@N]I[w@q@}@yBgE{AgCEW@QTg@dByBR[BUOoA?]UoBAa@Mm@EaAFq@Eg@Dy@Ls@"],["Louviers","4","Maupassant","qqmkH_raFhTml@j@Hz@TtARj@P`Dl@r@eNZuAbAyCLs@lAqI`EzDt@d@lDz@BLDBFC@GAORMnCw@r@YFOvAi@n@IXP?ZFj@dArHj@pEa@XOVCH@RBJLLNFV?RIbDdUJ`@NPL?fAnNB|CCfBSxFm@dIiAjNHfAa@cAiDVGu@qBcAoDs@sD}@eAg@_C}@aBoBYCQI_DAEM]Iy@CeBSs@EmAQqBQYQgGiA@e@F]HyB}@a@cDmBQ]}B}@Y_@e@|B[p@_@d@"],["Louviers","5","St Hildevert","ypnkH_rcF}N{IlAqILG~DHz@NP_BFkBuA_@GYVsCw@c@^yA[_An@gEz@]dAsH@uAnD?^\\n@\\p@Pf@Bd@kARcBJS`QfDjEtA\\TT?rF`DPBxAv@XpBdA`AbBvAl@b@f@j@LHb@h@Ll@P`@PHJ^^`@EPD`@TPs@jJlADrE\\ZFdA|@LDmApIMr@cAxC[tAs@dNaDm@k@QuASy@UOt@oEvNq@n@wC`EaJrVa@GoAiA_@KoDkB_DoAQ@VeBqAeAaGwCaBk@uAgA{AwAaCGsBS}A}@w@H]Pu@[}@IcAsAy@kBoD?mAa@[e@Fa@KuC}@{Ba@wAKaAG{A?oABcAz@wJHw@lAVv@?bDZ|VpE|@T"],["Louviers","6","Taberly","iolkHmxeFdAMPOl@gCHu@DcAE}@M}@Qi@_@w@sAuBiDb@GOW}B|@_CGcD`@K`APr@ESt@g@vAKj@D`AP~@|Ak@rBxBCz@XdAvCpAh@f@?fASlBsBbGIjAj@MfCTlEa@jC_@p@Mh@Q`DyAtAcApDoFd@W?eA^@lASd@L~@WrDaCvAcAt@fApAw@\\g@YwELg@vI_NbAiA~AyAjEwAd@dAdEo@qCb]s@~JOz@a@x@ONi@FGGSCQHKVCNaAv@iC|De@`AGZdAb@AR@RDP?`AWjD_BfMgBvOCjAF`BcDCy@M_C{@OAqABmBOm@Jm@Vk@\\cAZaAt@]`@sAtBi@P@TINK?IMGD_ANYQo@HwAh@GNs@XoCv@SLICCDCFmD{@u@e@eE{DIqAg@f@]Y[GsE]mAEr@kJRu@i@yBu@iAYs@yAw@Mk@sDaGm@_@}AgBa@gBw@mHw@eBuAs@yAm@iAkAk@s@?a@D}@@Q^T^HrFtBpBj@`BZvBr@L{@vKaA"],["Louviers","7","Les Monts","kzikHqgiFBu@p@]p@s@p@a@hDsDfA}@l@o@~AgCnBcELFh@fAvBqD|@uA@x@QvEk@jIgA~K{@bGsEt@{AjCkDdF{@g@wCjDYS_DbCPtAwCTZdEIk@aADs@Nw@Xg@Fi@ISIKKsAvBs@pAUJgAxCd@t@JDbAxAqAfDOnAw@s@e@y@_@?e@Pk@KYSyAaD}@s@Pq@OuAlAqAWa@}@FeAgBqAoBUuA}@y@gAiDOAi@V_@aDnAeBgBeBI]c@]]gBzFaErAwAn@hCn@[v@|Cf@EvGeKtAiBp@bCvAmB|DnJRRJWzAyB`Af@N`@zAaB"],["Louviers","8","Pacy","{shkHsahFXjSPlHT~HVhEAh@^@VEx@HGfBFf@JfCCh@QhABt@@hBChA{@hBChHKbBNfA?dDQtD[dDOj@qFwDqEuCoHaEqCqAeAq@gEiBoFgBY[Oc@Cg@Bc@JCHIHMBO@SXq@NO`@y@N{@r@_KlCq\\b@cD`@qBnAuEj@@bBIjAQfA[`Dy@lF}AhAM~AKZB"],["Louviers","9","Henri Dunant","svhkHshcFaBh@y@J}Af@g@ZQFCr@@hO@h@j@LA|CGXsDYkFmAsEOeBBsGT_BPyCr@aBn@i@cDEg@AuABGDc@X}@Hi@HcCAe@Em@]qSHKBQ?IGOOEy@yLGcA?o@By@fBwO~AgMVkDVk@RANMZVFDLAHEHMN_@PU^S`@AlIlBvCbAlBv@vCpA\\XFZCTo@fDu@zEGRq@j@_AfCMdB\\zERpFTb@jAfCVPlAdCjBRfAoFvBj@h@Z~@ZIpBtBn@"],["Louviers","10","La Haye le Comte","_xikHgn}EdA}FFmAMkHEaD@_FL?@}ACMI?BqDFi@DIMa@@cCXMaB{NCc@B_@BK?SEOKIE?KF@[AMq@cGKaA?[E_@_@iDOa@KcAAc@cAwIYoBm@uCBe@Kg@[w@GACC?MGC@_@AkAQcCOkAcAaNWsEDo@Ma@WgBg@iC`Bo@xCs@~AQrGUdBCrENjFlAnDXTv@W|EM~AK|@QxCSlFQ|@OhBQxDk@bKAp@[bBd@x@lAtCrAnCnATtCPl@PjBB^PpD\\h@XjCl@xGzB`@Df@LEhEEbJKlEyAa@iA|BOHkDAsA`AyDiBgABYR_BVcAT_Bw@eBqCc@eAi@t@iAlAyBwEmAiEw@_AI|@Bb@e@fFQbCCrABf@Mt@KbDKf@KjB?bAUrBCnAKn@GfCUjClCpVWRyBh@oEl@"],["Maromme","1","Duflo","}v}lHgzkECZPnLD~AJz@Jp@x@tDoCrB]jBoAjCKNGDVpA?~@qBm@iG_CVsGBgCE_@S_AKw@FqB@{A?QGWa@w@E[BSJOPMjAUNIHS@_@Eo@hCq@p@KdBc@~A_@\\M"],["Maromme","2","Belges","io}lHgtiEeNjCyCVaDJAyC@qJJc@JAHIDYCOEGOEIYAKBkFFgCNkDdIxCt@Rf@@nA~H`@vAPj@d@dAhCxDb@v@Lh@Hj@"],["Maromme","3","Joseph Delattre","kh~lHwniE`DKxCWdNkCNGHbAJJ\\|@JJ\\HXIfAInAH|@Gh@V\\WGP?ZNx@TItAxACb@Mp@W`@iCjDu@e@i@Le@xBe@fBQ~@m@dCS~@yAxEcAGP_AcBJ[HkBnB}Ez@aCRcAEcBDkCZMg@]{@SgBa@mAiAuAE_@HcAA_@Da@?UJ_@@QRcA\\kAZ_BdDcDrA{@GiAAk@"],["Maromme","4","Berrubé","ee_mHqskEdAf@NLpCxAz@RN@dMyCpGaBDn@A^IROHkATQLKNCRDZ`@v@FVAlBGpBJv@R~@D^CfCWrGoAk@SEgCZEEs@FADkDNwA@wAE{BB{ECq@FmB@C?EImBAIHKBSiGDw@NcAPm@b@y@hGsM"],["Maromme","5","Lorainne","_l~lHabiEm@YaDuBe@Qg@@gBh@a@Hc@AsHsCB{@Hg@lARJ_ANuDLe@JOMeAUqF[wSzDCvADzBCfCM@Dt@CBIfC[RDnAj@OjDInE?nDHXNDDFBNEXIHK@Kb@?~NJdEAN@f@CFe@V{AzA"],["Maromme","6","Verdun","ed_mHgjiEoGaDHaAAaAcBa]EwAJCHDnB?BCpBAp@GzCBZvSTpFLdAKNMd@OtDK~@oAU"],["Maromme","7","Dumont d'Urville","_f`mHamjE?QdAeMPwDXs@VcBN]XiBNsAA}@Ds@d@wDFSjHQnCCvBId@NzAp@nA~@\\NOf@uHzOWpAEh@Ap@JxBLtEdBb^Ap@Gn@Oj@Wh@c@j@gDrCCg@EMIq@?i@KwCIo@?]EEoAe@wGqBoF}Jx@mF"],["Maromme","8","Georges Chédanne","mk~lHmygE\\x@BPZ^xAnHHTd@zBIzAQ|@?pAGx@]zCm@~CUr@cAfAyBFiF[WISQe@aAo@y@o@QGOKg@mAgA]i@rCsKLk@l@YN@j@sDO{@RuAm@mGIc@?SdBcCVk@d@q@`BmDRm@~@JDb@Hb@b@BDXGn@P`AMhE"],["Maromme","9","François Malherbe","ct_mHwwfE|ErEjAmDNS@cAv@eCnExDj@mB`Av@d@RzBbCn@`ARPVHhFZxBGJBw@|BwEpMoHfTEDeA_@y@A}ADkH_F{C{AKYGGI@{@YUEg@UiAuAAKRe@?IYc@w@gBSUZ{A^uAt@iEhBkH"],["Mont saint aignant","1","Université","ejzlHyonE_Ac@y@dA[HAR_@f@qAZiIFOw@NcA[i@G]KAc@Z_CASHm@Oe@a@WVs@T}@i@gB_BYUc@e@GAiBdCOA_BuAMVk@FO^g@Pm@{AGiD@iCBOAOIKNe@`CcEJKFFFADI@KAKJi@Ba@nDyT@g@@SVm@PkALk@rB{MHq@|@bApA|@LFtGMt@Lj@Vh@d@^l@^|@`@tAPr@f@fCj@zE^fENtBH^LXINCPBZFLFDMbA@hDA~@rA`BLp@P\\NpCL`@j@p@zCvCfAt@Rf@K~@iAbAuAx@"],["Mont saint aignant","2","Lefort Gonssolin","gf{lHcmrElFo@P?z@Ir@ApGl@RAlBn@`ANDHb@@vDiE`CcCV_@pCmFBBbBQb@?x@Ff@J\\Pt@r@bClDRRZPb@LNAX\\B`HiAfJcEjOoGhQOtDR|@FJF@@r@|B|Kw@h@KCYRQVENWXi@Zu@HyJzAo@Kc@w@iC{FqA_Ac@e@sAg@a@uA_@}@_@m@i@e@k@Wc@KQAcA@Iw@q@?_@DCv@qBDMGqA}@}@cADaAb@kDd@eFd@_ENcEGyDBKCIDSHK^c@p@i@s@iL"],["Mont saint aignant","3","Bulins","oz|lHgdvE\\OHc@Po@Vw@FEH@VTfBzCn@t@~@n@dB~@xBx@xC`C^RlClA`@VD??HDPDBP@NRTt@TrAFTVdDFl@L`@JTZ`@bLrKlDtDx@f@`@Nr@HNAh@I~CsBbHgFNE^N~DtCdA^p@NN?xEf@w@~CbEvELXXhAh@n@xCtAb@`@AZcD|JDv@fDx@JCf@Pv@BUNg@h@[XeGbHIRQVsAbCcCxEe@n@KDgBlB_DnDU@k@Jm@Im@OsAe@QKwCWq@OBw@c@Wm@SK]wEsEg@u@iA}BTm@kDkC?]GOa@]i@YwAk@U`Bg@I{DgAeAUg@Ak@JU?qBZY@]Cg@KSKW]GAKDGGQMEIeA_C[m@k@q@_Ay@QsASn@c@UyE}AeCyANi@QcAYs@j@cJ@mB_@oNq@{Iv@i@Kc@Cg@AOFYSMCUEKMC@cAWi@`@mBV{ASmC?sD"],["Mont saint aignant","4","Jean de la Varende","or{lHcsqEUtBPHH\\C|@u@jCa@fAO^[W_A`CIJAt@uM~Uu@lAQd@wBkFg@{AkBoEIc@kG}OSUi@KOSOs@?w@GkAaA_Es@sDIY[sBAOcA{FC]WcB?]PqA?]TcBJmBJiE@mLHcAJe@l@cBtAaDxAuDPFPCFI\\DlC|AhGrBjAdA\\\\Vb@|AfDRf@?LBJFDTb@NHfA\\Hw@f@ClDu@f@@dATzDfAj@H|BLTFh@XC\\?PDRBDzBvALLnAfCf@t@vErEDJFX@nAk@@_APUJmFn@k@Lm@VM@QJi@l@U`@MXaAt@sAvHa@xD"],["Mont saint aignant","5","Siegfried","mf{lHokrEJBDJr@hLq@h@_@b@MXADBHCJFxDEtAK`Cc@jDe@dFc@jDE`AIp@sBzMMj@QjAWl@ARAf@oDxTC`@Kh@@JAJEHG@GGKJaCbEOd@KAIHm@EOGuFwCe@]eIeJu@kABI?SN[rG_LPY\\_At@mAzNyWpAqC`@gALQd@eAb@e@N@h@p@QkAFSAc@IUGIAODqEHsADi@d@kDrA_GJYXg@l@s@JQl@Wj@M"],["Mont saint aignant","6","La Pléiade","{f}lHedoEj@n@|@l@De@b@Cp@Q~@i@b@g@LS`CuEZPvAoCGy@Xk@NDHGt@jAdIdJv@h@bFjCNFl@DERBNb@t@BR@XCLHdBFj@DfBAxACV@LK|BE`DGl@WHMK]AQIYAe@IaCsAyAiAqAy@SQq@[QUaC`DKHE?EPsAxBc@\\kHqHoBrAuBpAiAx@gAsGQi@U_@qDxECJIFGCEEAKDa@tAwG\\wCFmDDw@JcA`A?t@NXT`@h@j@cA"],["Mont saint aignant","7","Verrier","oe}lH}hrEHr@bAzF@NZrBHXr@rDbAjE@j@BR?v@Nr@CRINVDXTl@j@NVzAjDpClHRXHPd@lAF^j@zAX^lCzG]r@sG~KULMCIFEN?HDNADkBrDYTmCdFg@`@a@Vq@Tw@J}AK[IyB}@eDeB{BuAmCaCh@eAd@iAVy@f@oB^sBJaAPwBBcA@kCAaAKcCIcA]_CcAmEC_@Dc@^i@`F{Dd@KpBUAk@@_FBSb@oB@K?}DLaD@uH@MBIZQ"],["Mont saint aignant","8","Village","{{}lHacqEa@u@k@y@uBkDu@kBc@mAwEaQCm@dCk@rIcAcAgKK]c@{@sCkEcB}GSwAE_AJApBh@KiAFsCFUjHx@PI`@yEl@iRr@EzEr@pB^`Af@NZJFH@REd@d@\\LpGhEEp@FLBb@Nr@k@vAm@k@g@lAb@x@u@hBm@bBKd@Ed@C\\AlLSvGYbC?\\SbBe@FRhACj@A|GM`D?bEe@tBC\\AnFsBRg@LmEjDQH[i@]IcBsBe@`C"],["Mont saint aignant","9","la Vatine","if~lHeavE\\OxA[jBMbCK`A@~AF|@GnABfAIzEyAdCWjA[r@f@|@f@fBf@PA@RCrA@rALpA@l@Ef@}@rEA|@H@FFBJ@NENGFG@ICEz@@b@RnB^dFSJaBkAe@KK?qA_@QAu@Qk@@iAQyAiA_@]YoBIGg@LyAa@UBkBq@m@_@qAUiHwDaCiAcAwAgBqDDELHnCA"],["Notre-Dame-de-Bondeville","1","Jean Moulin","{{amHullEvBx@r@q@\\Ev@SVw@l@OnDsA~CeA`@KT@|@n@Xm@hBgAdAg@b@IJ?t@`@hA\\Px@DHLE|@B`@Jb@R?x@LnACNcG~@KNAz@Gb@kDEeD@uIb@eAGu@SSr@mBX}BLICAKBiD"],["Notre-Dame-de-Bondeville","2","Victor Hugo","g~`mHcilEbCDJNBVB^FHfCGZBb@X^`@WhAQjCMd@I|@h@HFjFIf@aAjCSLmAn@_@tD{BjR}EgB?EHqADKPOHUn@gJFOEMMyBQqBKyEE?IIGHI@mAAe@f@uA@MFUEmBHIB}@HcFBaCe@i@SM@ECAoAIuBH{BFy@LGVNv@TRN|B[~@CTEt@_@f@MHKFOd@g@JYX[tCc@tE]"],["Notre-Dame-de-Bondeville","3","Paul Masset","{n`mHkzjEc@NK?gAc@Up@wEaAYY|@qH^uDlAo@RM`AkCHg@GkFi@IH}@Le@PkCTaBLm@zABZDh@V\\FpCo@`DHfG@DHWl@B\\Jv@Cp@I\\cB`Ee@bBe@vDC\\?rABdAa@dCOVYlB]bA_@|BFVKlAb@n@g@rFi@HKhA?PBV_AREiB^cGy@OG[u@Km@AOJ"],["Oissel","1","Cité des Oiseaux","wihlHgruEo@LMd@aD[PkIn@}VBS^_@FQFc@HDj@Ir@\\hAp@p@l@RDrBpABP?VqAbKK@IL?RJPeB|M"],["Oissel","2","Guy de Maupassant","{`hlHspvEv@v@dAl@tAl@PJBHFBDCpCrAjAd@b@TXXDAPHtHlDrClA|ErC@DDF{ElToAk@{@m@{BoAmGcD}CeBqAm@_AKkD@cFFdB}MKQ?SHMJApAcK"],["Oissel","3","Genêts","aqhlHunuEzCp@NoBLe@n@MdAGbFGvDAh@FXH~ElClGbDn@\\I~@QxCYtAWj@OJD^Th@_@jDUv@M~@eAnCIJs@g@[KeAs@K?u@s@UIwB{AMASUc@YkAQQKQBQIcAM]Ce@SIBq@l@qBRc@Nc@C}ARgCPQa@W{DLcC"],["Oissel","4","Saint-Julien","_jdlHy|sEd@`Ak@`AHVHt@Bd@a@rDwAlAmAz@Qe@iEfEc@ZgAq@mIlI[^OVKROn@SBIJmBzBqBvCI~AYVs@~Cq@tAc@PmBqAkA_CLkABm@{A{DKu@iBgEy@eBt@cByByCmBcCo@~B_BeBmA{@y@_AiB}AyB_DQa@gAyBMa@eBoDNm@tAgER}@nA_Dz@{CZ}@`@aBaGeEsAy@yAu@xEiT@CHCnPxKn@VJFDLF@tAv@TF`IrD~EdCBB?DDLLNf@Bt@XjMlGjEpBpCxAtB~AVXr@hA|@dB|ApD"],["Oissel","5","Sadi Carnot","ixclHg~vEn@nCp@rDJ|@vBrUf@jGD?DJALEDv@pWJnB^zCFv@DtBJdAl@\\Fj@FBvDfDyAnBHdAk@VFtDPrCv@hKQRsCdBe@x@UjBDPfAdJM?IEi@r@GRIr@S]wHfIG@SpA}C{CaGoCiAOq@qDk@yDOoASaCM{C@_CTaFFy@h@_FCe@Iu@IWdAeBKM[cAqA{CqAkCs@iAWYuB_BqCyAkEqBkMmGcAw@]CKGC@cCmAl@iDZg@tDlA~EdBz@b@Db@n@IbAYBFt@S?ENBJg@Dc@E_A@s@PyAa@e@{BkBM_I{AsIu@kFa@gBDg@\\iBNiA[w@lJmMxBbFvEqFjAmAPGTHdBhDlCkBa@gCvB{A|BsAXzAz@Y`ArEVbAv@Up@vD"],["Orival","1","Richard Coeur de Lion","c}_lHuz_ELaAZwA|@qCvBcFOa@OKaC}AM_@YgAMo@TsArCsHKYqA{Au@oAaAy@AOPuBLE~@Th@TZXt@LdAn@TARRLAZTPATXVNv@_@z@aCtBeEtAm@b@CpB?`D\\jAa@v@?lBUp@Wx@Qb@sBh@Ba@o@}A}CCAwAsCwAqBw@mAs@w@EWH}AsAmBr@eB\\Ht@jAjBfCvAjC`BpAFJ?r@HP`LlEjBjBzCtFdAfCRJJPCXKLKAIKUA_@~BED_@Q_AtAo@XgA]kBS{HxA[Xo@DyA\\mCpAkEgBe@ZY\\{@\\{BxAuBjBgBxEIj@K`F|@tG@ZRx@KhB[bBItAW`AwCzD}Cl@k@MgB}@e@k@mAwC?YJBn@u@"],["Orival","2","Pierre et Thomas Corneille","ez}kHqnaEBLJ@LLF?FEVZb@Vr@eAVKhAp@tDvCPRf@Lb@\\h@RrBhAdC|@NJRAlDfAjB@bAPfCP`CLv@@fASdCIx@Oz@CZBhAWv@ATEf@Cf@]tAa@DKn@[xEwCv@k@T@j@XJPDBF@d@QR~@Bx@ELaA\\uCbBmExCUj@_@p@q@l@[@aB`@wD?o@FwKi@a@?yAH[Ak@@?mAEm@qC_@eASWp@Yd@o@?m@E_Ac@By@q@_@][S]MKe@`@u@i@gAo@iBsAyDsBuEwAKKLkA"],["Petit Quevilly","1","Bruyère","clqlHgonESbBAVa@\\sRdVwFpHoHbJOOQDGHCN?NYc@Uo@E[eDwHgMg[@E?KGEEBoP_b@]gArC{IdFoOFQ?QNPvIfG`CvA|Gm\\tAoGrRhMdDxBNN~@fFINwFv_@dBz@PGrD`BzHjCp@hAxAj@YfCEr@SzA"],["Petit Quevilly","2","Chartreux","aitlHa{mEaBRe@@I?AKGOECM@]yBZWy@oFEEKADUC]cJwl@Sw@}@cG?SVgA~BxBn@d@H@`HpFBJp@j@DAtH|FA^VIf@Nf@BtBENGjQ|c@DCFD?JADtBfFMMG?OHkAhAaAf@w@VeALo@E}@MgAEUNm@v@WDgFc@I@a@REIGEGDEHKMMGiAKaBG"],["Petit Quevilly","3","Marché","yhtlHc{mEj@EzBJj@DRJHHDGJCHLZQNCbFb@L?JEv@_ANG`ADpBRjAOp@U`Ag@lAiANGL?jIrSvC`HXl@p@ZLNJNKHIT?RDPUPiCvCwBzBUZ{BnBeGhAwEZkBuBQAGGgE{EuC{CCUi@k@KAyEkFEYeAmCq@oEOwAk@uDDM?Gv@C"],["Petit Quevilly","4","Cité Nobel","}~ulHapoEvIfALCd@LbC\\FDDPHNFB~@UpBVJ@PEDFrJrAN?\\OjGna@Lj@dAdHBNILCREHuB~@u@Pe@@wBQOU]_BKQMMOGYCJsEAq@KmA}Af@iAVmEYIlEClFM`IM@q@k@[U}ByBwDkH_@y@_@iAYeAw@wAMYW_AW}AoAqGs@iGk@{HL]Co@IiFLF"],["Petit Quevilly","5","Place Waldeck","ifulHafnE|BLv@OnBm@Ht@Bp@AfAKbD`@?XZJRXvAPXnCPRAx@UrB_AFPPBj@|DNXx@lF@LAVHv@Pb@^n@PBxEjF@H`@f@HJRHz@bAtCzCjC|Cd@z@HXId@YXMZQKoA_@}E{@aAg@iBkAgBoBgCyEw@kAaAqAeByAgBcAyAk@m@OmIqAkBs@iAo@NkJBqFFkE"],["Petit Quevilly","6","Kennedy","ynvlHoblET}C}@gACMG}@pE~@jEvAB}@JgFm@EGMBoA?k@M{@DkCOYO}@a@mEa@cIG_BBOMeDeAuG`@C~Fj@p@CAy@Be@Ha@DKDAPVd@VZFl@EhDpGHRr@`A`CnCl@h@vCrBStJCXIV?RFd@@X]~GoChUQDGn@GVIpAq@nFKj@KVeBfEeArCKPmAf@KLgBbDSZu@mDsDmTc@{ASa@Wq@"],["Petit Quevilly","7","Stade","_ftlH}qlELXFPETBLHHNEHPd@f@XRx@VhBJ[hB_@^`A~B|@lCFR?LiAhAy@j@Ki@e@[g@t@kBpBiBoF}IDoATm@Tg@XoCxBx@zCiA`AWLILIBa@`@MDmCrCsAlAw@_CJYAUGSKIO@KNETBT{BhBwBfCmBoEfAgCN}@h@mELcBBGJaAPCnCgU\\eHA_@G[?SJ]BWNqJ|@h@pBx@tIrAbAXvAl@|A~@h@x@x@`A~@pAr@nA"],["Petit-Couronne","1","Clémenceau","m_olHuogEgAmAFg@CWCQMUp@]LML]t@cEzDuIDQGSB[LELF\\q@Vy@nFmJ~@kBhDgGp@eAtB}DjAmBJQJuAP}@fFyKVLn@wAbAi@Kq@?u@zCcG\\c@tBq@p@ZhFdDFVMb@MNQFu@i@e@?KRu@nD_@XIT?L@NxCzPTj@?fADF@NNRFX`BbJBb@Ef@mC`HiBfEMAKLSI}AMqIcAe@BSAMBGCGKAOBOI^[j@GZ]r@{C|H{@nBOVIHQFGLATBNITSr@W|B@^e@fFs@xLOnB}@zEARWp@M@aDyAoDqAgAo@gAc@fAwH"],["Petit-Couronne","2","Rouvray","mrllHoejEXPh@NpD~BZXd@LGtAQvAKXeBjJqB|H]bBCTW~IIfAUjAyGxUICGDEJF\\gCdI_AtDKhAA`ABv@NlD?p@BTIxAcHy@yUqAoAQ[IEIMYA[Hg@AIJkAj@_Kf@{FJe@TyBNq@L[JBJGFMBMCSd@eBnEgLd@q@TSHDx@GlAJrGx@xALRHAPDLN@FI@ICUdBcEnCeHFe@Cg@gByJGMKK@IGM?gAO[_@qBwBuLIq@B[b@a@t@kDFORKH?r@b@RFJ?NWNm@nAjARJr@Tn@LZXP@VVP@dB`A"],["Petit-Couronne","3","Rue du 11 Novembre","gullHckhE`@}Aj@oCNqBBgCLwCn@qDfBcHdBaJXeBJeCp@p@~GbFxClBBAdAd@ZT|@Zn@Pb@IxE`@TFNRHVu@lHStAa@dEq@xD`HdGl@ZTrBaAxCmAtF[f@i@xB{A~I[~Dc@tCeAvBWhDGCeBHsBKuBi@Mp@UlDUI?`@Ep@i@pEIh@iA]OBUAi@IUQMWQOeBo@WYCKOOK?ONo@Ya@IoBu@eDo@w@UiB]}@WsBe@s@IDmBK}IN_B"],["Petit-Couronne","4","Bd Maritime","ytmlHgzfEzIh@hD`@bEr@hE`ANHbEx@pBt@VB`@PLHA^HZPDLIFMVCbBn@PLR\\PLPFn@BeDd[QlA}HaCm]wJy@OuC]aKg@UuFIe@Wa@wDgDb@gE~@mH|@VhAN"],["Rouen (Rive D)","1","Sacré Coeur","suylH}~oETl@NVZXVHT@x@Id@GVKDHDTHzADVFFtA^a@bCAp@BhDf@nG\\jGUhGVTH@tAo@XApAoDf@b@Kx@C`@LdAD|@EbBKnA{@~Ga@|BC`@cArD]~@_@`AiA`Cc@l@uCl@c@?kCn@wBrN_@VaCv@mAj@w@eOY{DEy@@WU{BDQ|@sADM?IO}@KUqAgAYFMoAD]`@A`Ak@NOjAo@R[v@uBv@yBh@wAl@mBBU_@}EBMhAq@Ag@g@mJEiCFqA?g@KcAA_B@c@JcAHa@Rk@R{@Bi@A]UsA@UF_@RYRCZFNPNb@DTBx@"],["Rouen (Rive D)","2","Renard","gmylHswoEEGGUIaBCOGKSJ]DiAJQ?UKWQOSYs@G]CeATKd@KRYFUZuCOGE@GBGJOnAK\\GDIAMKgCyLAs@GAGKS}@NuDnGiQbEkOrEfClDuMJ?dAVNHFLXb@~@x@`@r@B\\j@dEGx@DFyMhc@n@b@RRp@`@OpAs@tC?JG?AB@LEFcBfHwAfJ"],["Rouen (Rive D)","3","Constantine","}~xlHw`oEy@~B]bDMEM?Gg@uAxD[@sAp@KCUUTaG]}Gg@eGCiEzB}NbBgHHOBUr@uCNqAtClBXVdJrGlA~@p@X_KxXbGr@w@tI{EUyAY"],["Rouen (Rive D)","4","Av. Mont Riboudet","ggxlHsfoEeQoBrYcx@Ve@LItBhBNRoDjQmAtGsAbKg@rG_@pI"],["Rouen (Rive D)","5","Tanger","sbxlH_{pEeItT[MAFOJIRwKyHi@a@YWoBuAeAk@YW{@m@xMic@J@|B|As@bCxQ~P?p@y@|B"],["Rouen (Rive D)","6","CAF","}}xlHgvrEB\\REYb@a@jEINe@lA`@BC^wCfLUl@qEgCfAgJCoGAo@i@@a@M[QSScCmDu@s@]Qg@Ky@Gc@?cBPCCS]j@}@n@o@XOdGcHZYf@i@TO`EmBvGmCjCs@fHoAv@pFj@|EZCd@pEFTSTw@t@eAtA]ZK@KZs@x@QLwCnAiAhA_At@"],["Rouen (Rive D)","7","Préfecture","ygxlH}bsErNzHXVdAvAH^LRzDjEJ?\\VuC`IEZs@lBY`@mEzLQl@Ib@_AlC]j@m@`B]FGDMEm@N_PgOr@cC}B}AAUF]?MIEEBk@eEC]a@s@_Ay@Yc@GMOIeAWK?l@sHDYXc@~@u@hAiAvCoAPM~@kAvA}AV_@b@a@Pd@RHTEFER_@R@"],["Rouen (Rive D)","8","Vieux Marché","y`xlHk_sEzAcF~AzAr@{DBWJUPgBF[XqBGi@vBuF`@uApHrD\\RPVb@TlCpADFnAf@sD|SqAlFyBzHOBm@SK_@{EuFUAiA}AUQ_HuD"],["Rouen (Rive D)","9","Lecanuet","kixlHyktEvUnLa@rAsBlFAdA]`COdBMTCZq@rD_B{AmA|DYx@}F}Cu@{@M_@Qq@o@cGOw@yAeNe@iFw@kH"],["Rouen (Rive D)","10","Gare","kczlH_auErBf@vBRrA@bBCnFYvHH`DLj@Dv@JbARRHvDn@BTA\\CxADv@RdCz@`IPtBr@~GqGfAsB`@aBd@eFrBsFfC}@E_@MM@kDy@QAEMVk@nCqIPg@@M?MKSqDcBi@o@YiAMWcEyEv@_DkD_@eAGiA]eAi@cD_CYOHSlB{C^e@NK^EZ?vAX"],["Rouen (Rive D)","11","Route de Neufchâtel","ewylH_vuE|BqMBYAo@E_@Uq@_FgJqAsBNo@zPtMpAz@hChCjFbFVRRDa@dC?VBVhAnDn@bBn@|A`BbFDXBh@MfEgI{AyCKKC_JKoFXiA@{BA}AMcASkC{@oB]Y?SDOJ{@g@DqJs@_ETU\\g@~E}FFUEUMWPBfA`@T@TDpAtAxCzE"],["Rouen (Rive D)","12","Beauvoisine","cjxlHgltEmHsDMEKIMaBCmAHoBJMAMLgECg@E]Mc@}AwEWaAs@_C]oA[cAEa@hHsCRCjPzFHT`@bBDH`A\\qAfMuCbX"],["Rouen (Rive D)","13","Palais de Justice","{uwlHg`tEkMoGtCcXpAgMrBj@HANCx@w@vNhF_AnEgApC[bAKf@S|Ar@d@YtAPJ}@jEu@jE[xAkAzD"],["Rouen (Rive D)","14","Grand Pont","cawlHkssEmE}BQW]SqHsDjA{DZyAt@kE|@kEQKXuAs@e@R}AJg@ZcAfAqC~@oEtOtFcA`JuBxNBRgBfLU^"],["Rouen (Rive D)","15","Reims","ouylHosvEqCwB{BmBYE[Na@Y}@iAAmAGaAI[gAkCcDwGuDiIYg@aAkMDOdAYrAcGFOHANDVRlA{DGm@v@u@d@nF`CjNf@rBf@hAh@v@dJtKbAtCb@dBb@zBt@xEx@zCPZtA~AvAzAn@Zl@j@r@`@\\Lb@Z`EjF_@fCo@hDmFwE}BeC"],["Rouen (Rive D)","16","Bellevue","onxlHidwEiIj]WUm@u@uCwDc@[]Ms@a@m@k@o@[wA{AuA_BQ[y@{Cu@yEc@{Bc@gBc@gAxKsL`G_KXh@j@{@`NtWDZCZ}@|CQd@KRBVr@j@"],["Rouen (Rive D)","17","Sainte Nicaise","yrxlHcuvEfBuHn@z@zCYjBIJD`@AbAVZ@FEtAVVLTNRTT`@n@fBy@pDO|@{@~Ge@rCSbAkBxGmMoESBiHrCBc@PmA"],["Rouen (Rive D)","18","CHU","ygwlHsexEJ?NYLEFFDHHEPAh@Lt@ThAd@~@l@JNDLd@V|@LHfBCl@wB`LCh@MVUTZ|Ak@^aBfIGH{Lpn@aEyAy@v@YDsBk@aA]IO]}AIU}Ak@jByGb@yBt@mFZoCN}@x@qDCEvBkIJHT@IgB?UVcNVkQ|BFjBEz@M"],["Rouen (Rive D)","19","Saint Maclou","m|vlHy_vE~IpEuCtUoC_ACXmFkBoMwEnFwX"],["Rouen (Rive D)","20","Saint Marc","_tvlH_twE^vAhBjFv@jAz@rBjAfBp@v@|@t@Q`@YvAc@dCQtAiCtM[vAu@nEK\\CPYEqDgBgGcD}H_EjEyTNk@j@mCf@oCVMXY[}A\\a@FY@[xBaLN]VuAn@bBdAzC"],["Rouen (Rive D)","21","Boulingrin","_bxlHuexEXm@z@y@\\Sh@ObACtCR^HLTRFCf@WdRWbNDzA]TwBjIw@wB]a@m@]uAWGKa@K_@K]?c@BIFkBH{CXo@{@lKoc@Vw@"],["Rouen (Rive D)","22","Frères Nicoles","o}xlHqlyE^`DFNjEjDlApBPUXGHGJYBg@V{@z@v@bAf@Zn@^ZFBDS~At@eAvIrJbDPt@e@n@]R{@x@e@`AQd@sHh[GPMJg@U[_@d@cBVqANU@ME[uS{`@K_@Ac@Hm@lAsCNm@\\cBJ}@EmC_@wE"],["Rouen (Rive D)","23","Saint Hilaire","o|wlHaoyEItDeAnJ?fBIvAw@pHiGqBdAwI_Bu@ERGC_@[[o@cAg@{@w@Wz@Cf@KXIFYFQTmAqBeEeDMUSyAUuCjBkBh@_@~@[hBQ@SDO|AoCvA]pAo@dAqAd@}Bb@cBXk@bFwETa@XIrAgA"],["Rouen (Rive D)","24","Clinique Saint-Hilaire","}vwlH}rzEn@DBOtBwMBg@DoCFeAjF|BHm@PmCLFv@DPHLPTn@LPdCbADPH?Db@^QTCzBf@tBRn@CDJJJN`@Lh@@pAG|AM~@U|@e@nA_@l@STeB`Bi@zE}A|JU~BG`AIbDCfBFvLCzDKf@IfAUfBOv@Yx@_@x@QVm@j@oAr@q@HqDC}AE[MA@FXGh@QNM@UMCGEU?e@[@iCIo@[_DiAv@qHHwA?gBdAoJ`A{g@h@Sb@E"],["Rouen (Rive D)","25","Halettes","_nxlHwwzEs@a@kBkBDMxCmD`@m@vHkIxDiCh@OfEo@j@@lCXE\\c@lIEtCCf@yBfNcAG[Ag@Fa@PsAfAYHU`@cFvEYj@c@bBe@|BeAnAWPy@^wA\\ZeBTsCCqAG_AQ{@Ju@JqAASXgCNy@d@uB"],["Rouen (Rive D)","26","Grieu","g{xlHyh|E\\\\hDxFjAbB^Xb@Lf@Fp@Ap@W~A}Ap@i@XMTE^C\\Bt@Z^Tj@Vf@Dh@G~A]BMhDu@dABPKT?JNDPBRCXOV}Ct@m@p@QH[@w@GSDGDINALAN@PFNHLXHn@Kr@WrCa@~CGbAYvCwALCLFAM?WFe@FQFMPGNLBcATeDZwF~Bx@h@MPJHWZQX?l@X`@H~@FJJDRFFJAFILA~ALHGg@pOErCArFKlHIPMd@Wr@o@BuBS{Bg@a@Mc@?EQeCcAMQUo@MQQIq@ESEQjCIl@kF}BZmGD]mCYk@AcDd@mAXyDhCwHjIkB~BcBwBK_@q@}@Ua@eCiG]_Am@mCs@qARs@H{@f@oI"],["Rouen (Rive D)","27","Vallon Suisse","sjylHew{EViAeKkJ]OQk@E_BDMTQSUo@Mc@JKKDs@BSDGzBNxA`Ad@RRRrAx@XJVR\\Ln@h@J@HJnAr@TTJBJNZNJLLDhBvA|BzAGr@Ut@r@pAl@lC\\~@dChGT`@n@z@L`@bBvBoAzAELlBlB\\Vr@RM`A[rAg@vAQRcAr@oAeBoC_DsCyDeB}@kAeCwAaBMKQA}Ak@aC{CiB}CEAIF_@n@a@BUKA[EQq@kAQQUDg@bAMJG@KEIKEKEWBYf@mANw@LcARe@PM\\ETH`I~E"],["Rouen (Rive D)","28","Lausanne","m_zlHsi|ERINDR?TIPOPa@@SEI~ATn@Lf@N[JMJELD~AFRPP?HTJlIzHx@p@Md@_@|BMF_I}E_@ISDQLKPGRMbAOv@g@lACX@JHVHJq@I{E@qCEeAiAqAiAy@bDoB_CgCcCmF_E[GUF_EbBiBFc@FU?q@QuA{@SSNS@QC[Ne@N]b@o@n@q@p@aAf@[VGh@g@`FaHb@e@d@[j@ZtEzAlGjCP?jAb@RLd@NdAj@\\BXCb@wARKTj@Wt@DZ"],["Rouen (Rive D)","29","Lycée Flaubert","gfylH{|yEc@XiDbD{@r@YN[D_@@c@G_@Qg@q@Us@OcASwBI[oCqGh@qAZ_A^cBbFcIjEyH~@bAt@jArC~DrAjC|AtB^j@N\\D@^b@HR?EQXc@|@{@pAwE`I"],["Rouen (Rive D)","30","Delvincourt","gyylH}p{EJKb@}@PEPLt@rADJ@NALRJf@|@DLb@r@tDpHiFrIwAoC}@uA]q@aAqAgA_AKCcAm@}GoDUQsA_By@iAx@eDlAhAvAfAjAf@rCDpCM^OLB"],["Rouen (Rive D)","31","Albert Dupuis","ahzlH{~zE|BgH~C~AfBjAj@h@f@p@|@~APRpBvD{C|E_@bB[~@i@pAGSYc@gA{AgC{C{BuByB_C"],["Rouen (Rive D)","32","Granville","ojzlHayzEsPgSJIzAEDCHIfBoEvBGtBdCx@jA~AjBvC|A"],["Rouen (Rive D)","33","Jumièges","wrzlH}t{EkADgBnEIHEB{ADKHiCaDmBwBaAaAaAo@Ag@HShBGzDaBXIRBNFdFzDjAfAt@t@"],["Rouen (Rive D)","34","Châtelet","qxzlHmv|E{AZ{@f@c@d@aF`Hi@f@WFg@Z_BlA]d@u@bBM?MJK_@a@w@E_@EiEp@CCoCaAGGqAL?JF`FOPEJODMD[A}CBYvCcJ\\oAP]TIhDOLEP[b@g@d@EJnHE~CH\\BtB"],["Rouen (Rive D)","35","La Banane","}vzlHwt}E?j@OV]hA[v@@rAe@Dc@f@QZMDiDNUHIL}DbMCX@|CEZKTUAeFLIHM?EuEeBFa@I[YkA?@S~Ak@FgAHKvAi@vBwE^}@H_@r@w@|A[v@K^O|@Or@ATD^KrB@FUZc@B[|@{BHk@\\]f@W\\s@Fh@E]D~@"],["Rouen (Rive D)","36","La Lombardie","cyzlHui}EC{CZw@\\iANW?k@CgB@MpAEJBlF?hAw@^KL?bAU\\[FKhCw@HMVn@@F?HY\\Ud@E~@@bBC^Xd@Jb@@RDhJATGj@yAfHCVAn@yJP}CTcC^GcK"],["Rouen (Rive D)","37","Couperin","qdylHqp|EcCoBmBmA}Jm@iHUkA?@o@BW~A_IBi@CkE^_@VI`GQ^EXWzDkGNSHCvBKhO[NEVYPIT?JHb@x@Lj@Df@@hCC^Ux@k@fAe@b@k@Xc@DkHP@h@b@lGHf@Zh@CxBAJOHGPEbBIh@KtA"],["Rouen (Rive D)","38","Grand Mare","_|wlHgu}EaJJoHPSC_@MeAk@e@AEg@Mk@c@y@KIMAOBa@`@ODwRb@IBOJeEvGYV_@DaGPWH_@^A}CASKc@Ye@B_@AcBBw@\\_@R[PKh@CZOd@BtASRI|A_AdCsCp@[b@]dA_@lA{@NAnBcBt@W~@q@`E_C`AHr@NtBt@`DtAvE~CRb@dBxAbBdAhCpC\\vAj@jA\\vA"],["Rouen (Rive D)","39","Wagner","gnxlHmt}EdFM`JK\\BLFh@pBDbA@r@C^AlAM~CIvAy@fFYjAOZo@j@y@^e@DaA?_Gw@SGYa@EBGJKb@o@dEKn@AZk@f@cAL_@I_@YIA[[_B{@uA]E?c@OOA]SWGKO_Ao@KKSc@@q@BMTIDM?{BOe@Uc@Ig@c@mGAi@jHQb@Ej@Yd@c@Va@Re@Ty@B_@AiCd@@dAj@^LRB"],["Rouen (Rive D)","40","Ile Lacroix","swulHcrvE~AhAfAbAlA~Av@nAw@xAm@z@kEpH_BlCYj@W\\}AlCUZgAlB{@lAeApB{A~BAN_ApA@BYb@a@w@g@QHq@D?HkBEKFw@~@iIRkAZsAzA_GlAgDp@uA|AwBbAsAj@{@d@g@b@m@d@["],["Rouen (Rive G)","41","Bd d'Orléans","grvlH}jsEjClAbB|@FHb@^DXNTNDJC`@VhInEdAr@fBvB`@r@^x@`A|AZlAh@hCfAjHJPdAlGMGM@QRa@VGBkDKyBJiAZq@X}@d@g@b@a@p@I`@q@dBcB~CKZ_@W{HyG{GuF{CoCOUe@WWGdDkQrEmTp@qD"],["Rouen (Rive G)","41A","Bd d'Orléans","g{vlH{yqEuAkAOUe@[WGP{@pCeO@LFLpC|ArFlDbCvAnDbCaEhS{LcK"],["Rouen (Rive G)","41B","Bd d'Orléans","e{vlHuorEAM@GrEmTp@qDbDzAbB|@FHb@^DXNTNDJCzI|Eu@rBe@~DObByC~NoDcCcCwAsFmDqC}A"],["Rouen (Rive G)","41C","BD d'Orléans","_yulHoyrEt@`Aj@~@x@lBRx@ZlA^lBxCrQOPa@VGBkDKyBJiAZq@X}@d@g@b@a@p@I`@q@dB_BxCO`@_@W{CkCzIic@NcBd@_Et@sBtA|@"],["Rouen (Rive G)","42","Saint Sever","qbvlHaktEv@~ALJn@LJFHLFb@?^IZMRRVNVxCvGPf@dBxDRZxAhD`@SbD_A~AYdACd@Dd@H~Cr@TLbAXl@L`@Dd@@nCIhBUBNHPVBLMKh@M~ASfAcGpVs@bC[p@YUe@v@Rh@]n@Os@iDfGeBdB{@d@q@Xg@JU?GGeAoG?QCYgAuGuAsG_@cAWSa@{@c@u@c@g@IOi@k@eAu@u@a@]ImAo@]Ys@[iAs@SQMQCa@IQKISASP]@W?cB}@sDaBtEeU~BcJRg@^y@v@~@z@xB"],["Rouen (Rive G)","43","Lessard","cculHemuEJhJBp@LlALh@p@pBlChGP\\z@zBj@`Br@fCfDfNRtALfCMr@AXiBToCHe@Aa@Em@McAYUM_Ds@e@IqAEYB_BXcD~@a@RyAiDS[eByDQg@yCwGOWSWLSH[?_@Gc@IMKGo@MMKw@aB_CqFRo@`@o@Zo@vD}F\\m@t@gBVe@z@oAf@EzBi@lAKv@[VSv@W~AQLExAIx@Dh@I"],["Rouen (Rive G)","44","Grammont","ywtlHojtEFQzCyBvBu@rA_@tD}@l@CxDXfEDj@Fh@LVL\\VhBpBaEvFyF~Ji@l@u@bAkHdF]PgAZKg@QwCOeAmCwK"],["Rouen (Rive G)","45","Clinique Mathilde","sgslHyzuEx@|BZf@ZvAXz@Xf@j@xATb@t@hBSTa@l@kEtJwB~DSVsBnBuAfBiBqB]WWMi@Mk@GgEEyDYm@BuD|@}Bp@mAb@kBrAoA@mAeDiDwHSm@WmAKy@GaAOi@Q_N@s@NKh@j@PGND`@Gp@?pLy@lG[TGp@?|@KzBGVIlH]vAOjEQ"],["Rouen (Rive G)","46","Voltaire","uqtlHs`sEj@_CRgAL_BPw@v@k@n@[xFaEz@_@r@CAy@@UBSTg@xF_KnDaF^\\xA~AtFxG\\PETAPHPF@Bd@qCdUaA`C_E|Ig@lAK^e@vCMfAmAhNsEoCsJqGsKyG"],["Rouen (Rive G)","47","St Clément","{rtlHizoEeDkCCM_Ay@k@y@wBmBuAgANy@@[gCuPIw@_CuOe@uCKa@?EDEjBm@h@[n@c@|AaB~CsFbAkB^_At@eC`A_EtKxGrJpGrEnC}CtHq@hBsMf[l@jBaD~T]?"],["Rouen (Rive G)","48","Rue aux Anglais","ycvlHgroEUeEY{DIoBG_CEk@LMHOJc@?WE]GOOSCc@EqFAeGB_ADs@ZwB^qAzCiHh@s@^WnCgA~@QrB?`CFp@DLJF?HAPQJ`@p@jErBdNHv@fCtPAZOx@`@XP|A`@~BfAhHJhA~AdKa@NaKuACEWDwBYMBESGIs@EGNGEsCa@_@SsLyAQB"],["Rouen (Rive G)","49","Jardin des Plantes","ihslH{qqEdR`MuAnG}Gl\\aCwAsGuEBc@e@Hi@_@GI?PGP_JjXOj@a@Pi@Dw@@IBeB[sB}AyBiBgAu@?Ku@k@E@u@i@pDcWm@kBrMg[p@iB|CuH"],["Saint Pierre lès Elbeuf","1","la Villette","{a{kHealEEc@Qc@Ai@|B`@lAH|CA\\BrAM|G_CdAi@vE}A\\WzEgBhCmAd@Gd@[fAYxOm@h@KvDSzAIhEI`@InBItALbDSjB@?|AKvGe@vUi@bE]rARrEw@\\SVQf@i@tC?hATnCPnEp@hMBz@C`BM|DId@sGjYEOm@uFqC}QSHu@A}HU}@LQHoAxA[D?[UoFGsCBgAVsH}E{b@{@LeEx@mA`@eGbCY^Od@cACiAd@sAvCWr@Yd@m@~AaArBkDnIa@^eCTKuCg@iJmAkHeAmHgAmK"],["Saint Pierre lès Elbeuf","2","Jean Moulin","_swkHmhhEMYw@wDSk@Y]cBaA{@y@{@_BaAeGWiBkB}IMmAQ_E[SP_EBqBGsAk@sKQaFMeBIu@?eAHm@^kBPe@T[t@[SsEZoAj@iEd@iUJsH?aCpBa@lL?lEY~BxAzA|AR`APzAD|@bAjJG|@|Ajc@ZrK}@z@i@Z^nC?t@iAfIKx@Bb@bAlMHn@uPt["],["Saint Pierre lès Elbeuf","3","Arthur Rimbaud","opvkHa|hEiDgB}@q@c@c@y@oA_@w@e@yAWuAgAeNAWBUpAoJ@e@a@}Cp@_@v@w@}B{p@L?{@sIU}Az@CvAm@|BiB|BfEbAf@tDE`@G`@Mn@c@bCaBH[Z[\\UvDYxGmBLeAp@eAjA}BrByAn@i@eAgCm@u@{@qBhAuAd@q@^QnHcEp@o@~@yDlAiGxAkFzA}EzA{DxHlJb@gEjC|@t@h@WfFkAR{@T{ArBw@fCaHpl@HLDRATnA?vJvAb@JkA`J_@j@iCtBsJpLsDnDaCxEmB`IaB`JmC~EqDbWqDfP{D~AoCl@u@k@Qe@`@mCEe@uEgDST"],["Saint-aubin-les Elbeufs","1","Maréchal Foch","_yzkH}ldEci@qHoA[aB{AaA_FoFkQ{B{K}ByNNg@lNsJd@g@B]_DsP_@{AWIaGbCYWi@{DSQa@NMSoHke@J]jA_Ah@oCDoAoA}CBaAsBaIY}AD]dAk@~IsGRHj@nBPPrKPzAl@\\WfEoG|BoAVAXf@THjHkCbC|BpClWRbAj@~EvEx\\eAdIOvBe@`CAh@dCzWt@rNlDjLVpADrOIzWDdEIrA"],["Saint-aubin-les Elbeufs","2","Voltaire","y||kHeofETThA|HnErTtElOx@|DdArBfAhAbAd@|VxCX?TYZBVHV`@`@LrLzALVDr@P|QiAzH}AbIYr@]Ma@{@aAb@UKmBwC_@gBOSO@MPgBrG{A`D_BtEkFvIgGbHc@ZaDr@_DvAwGdBmD^{BBgFoCmFmFaAoAEa@|BwMjAaDhFiElGyKLw@yAwBcQ}SK_@GkB]eAeFuGaDyIh@}@pOgQfHmLh@c@Pg@Ca@eB_CKm@f@e@"],["Saint-Etienne-du-Rouvray","1","Musset","ijplHqmoEwBaBnLgk@Nu@?GnHv@LPXLvALuNls@"],["Saint-Etienne-du-Rouvray","2","J. de la Fontaine","{qplHykqEdDmLd@^H@tDwAhBk@|CmAtIwChJTdHDF@@NDDwBlOcAdWGGYImIaAeFg@M@kAKe[sD@MLi@"],["Saint-Etienne-du-Rouvray","3","Honoré de Balzac","kxolHi`oE}D_C}B{AtNms@tFl@xBXnBb@?TG~CItPGtl@Id@aIaFm@a@{@u@"],["Saint-Etienne-du-Rouvray","4","Macé","adolHkloEp@@RDn@`AXN`D\\XIxBaA|@[JqCfFt@GjAWzAK|@PnB@h@Ab@It@Mj@iAvCTf@YbA_@t@]h@QNO@IFELAXSh@y@xAe@n@k@fAyJoGHg@BcX"],["Saint-Etienne-du-Rouvray","5","Poste","qsnlHmpoEKpC}@ZyB`AYHaD]YOo@aAGCcACBcSHaQFuDB_@NHFEF@LHT@xC\\LAVBJHJ@JCXDLH`@BSxEm@fBETKrCAz@BJHNZVlBtEILZhBLnA@jB\\nA?J"],["Saint-Etienne-du-Rouvray","6","chartreuse","qlnlHuppEnAj@v@h@f@x@Nd@Rx@Jx@B`ACx@KhABRJ^ONa@j@e@`Au@pBOOSMQCg@?c@EcCk@q@U[SYSOSmBuE[WIOCK@{@JsCDUl@gBRyErJhA"],["Saint-Etienne-du-Rouvray","7","Cotton","yenlHq`pECSJiABy@CaAKy@Sy@Oe@g@y@w@i@oAk@HyB~LpAxBZp@NLFHNHT\\pBF@HVCHDLM^Ib@_@nIqHkBk@C_@Hc@TKH"],["Saint-Etienne-du-Rouvray","8","Saint Saens","e~mlH}vmEgHeE}O}Jj@cAVk@t@qALSXQLBPMDQ@OCQBKj@oAJi@XcAUg@hAwCRgAD}@Ai@QoBJ}@V{AFuATgB\\oBXgAt@qBd@aA`@k@ZYb@U^Ij@BpHjBSlF@~@DFDTCNKLKr@gBxe@[hJO~CBdACR"],["Saint-Etienne-du-Rouvray","9","Henry Fabre","wvmlHmxmEiB`@a@?c@k@m@QN_DZiJfBye@BYFYTWFSPBRCNOzAaD|@cA~@}Av@g@H?NIL?p@Mv@k@XQd@ObASh@?DDBFw@fEM`AQr@Mx@?LGPGf@Md@q@bEAHk@dCKt@On@?JIP?LGHI`@SjAgAfFIj@uAhGuDlR@JXBDF"],["Saint-Etienne-du-Rouvray","10","Capitaine Ferber","udnlHaspEuPoBqAKMIYEKBWKWCM@yC]UAMIGAGDOIbAeWvBmOEIAQDMJC|@yE`@O|HqGxAw@ZILIl@y@z@i@h@m@d@{@LKTYnAgBNYpCwDLKXINA@JBHLF^tSAhBEfAQdCc@jC}@xDmC~JSlAK~@GvBBdBFt@NjATjA^hAhBfDDV?PMpD"],["Saint-Etienne-du-Rouvray","11","Stockholm","s}nlHaysEzInAzEh@hEd@TMFHD@|@dKBbEBPOXoAfBUXMJe@z@i@l@{@h@m@x@MH[HyAv@}HpGa@NsDsn@"],["Saint-Etienne-du-Rouvray","12","Fressnais","ebmlHaisEh@vDdA`EhArDCv@Bj@ATQl@uA~D_AfCWh@}EbO_AzD}@hE{@vP?~@Bv@Dj@VlBFdA@`BEl@KRGBm@F_BMoAOUQEMBIIWGA]qBSe@]Ma@IyB[LqD?QEWiBgD_@iAUkAOkAKkB?o@FwBJ_ARmApDiNXoAb@kCPeCDgA@iB_@uSLIBM?IrHGnAGdFg@|CS"],["Saint-Etienne-du-Rouvray","13","Bleuets","obmlHgjsE}CReFf@oAFsHFCQGEGAKHERO@YHMJqCvDCQCcE}@eKEAGI?OFK}AaU}@wNCaAEAAEAUBIMgAu@sLA}@I_ArNE`DaBJ?BZDHNH@`@lB`KpAtHGH?RFJHAZpAlBnJb@jCpAtGRx@^pBNz@"],["Saint-Etienne-du-Rouvray","14","Saint-Yon","}_nlH_{vEJpGD`AEDIPAXHRNN`@|@nDpPh@vBBNCJK?aD`BsNDGe@m@_JiMjBQAkFt@c@FIHq@{KGeCEe@?e@DK`ByANIj@k@FC`Aw@zAsAJMXQrE{Db@CHEP@p@KX?dBOp@Kd@Ah@IdAGZGX?hAOhBKFJ"],["Saint-Etienne-du-Rouvray","15","Youri Gargarine","edmlHcxtEBsCjLHISK_AYkAQ{A[oBCIC]CK_@sCIYa@_D[{AnEIXBbA@|AIBEn@EbCa@fBSLv@C~@?d@BTEx@BTGxAB|AIJ}BVMF[CMNCtABRExCJfACTTrA\\@~@N`@NNf@\\jBHTXvAEFSHs@?i@JqBAMNATPbABj@XzBElDCZY|G?`@Gn@?`@C\\CrB_AlCAjAoAtAm@hA_C`IiAnCCP?VKYKEM@OMiAsDeAaEaDiU_@wBc@oBqAuGc@iC`F?BaG"],["Saint-Etienne-du-Rouvray","16","Bic Auber","wvllH{hwEHpBV|A@V|Cb@~Ca@RGR?x@rg@sEr@o@DAEaA?k@C}@JQF_[j@eAG[KGGQAk@{@aEgRGM@]Cq@@QAQMOQAAGYkNBQN]ROb@?v@GvFaArCUTIT?JEdCSLGd@AbAQtBQJElAELE`AALEV@jAKr@?PE"],["Saint-Etienne-du-Rouvray","17","Olivier Goubert","qxklHqnwEhAIRq@f@?lC[vEc@NGd@Aj@UtAARn@XBFJ\\XV~H?VuCh@n@rRRbIUf@IAIBGFELSJKNuIxCECWDGAOOM?KHMb@aBp@sBd@}MhA{@gi@S@q@Nw@HqCTc@?o@FAWW}AKiChAOj@OX?TG`AGTIR?hASV?bAQnCY|AYh@Af@MrBSNE"],["Saint-Etienne-du-Rouvray","18","Hartmann","qtjlHgtwEvAr@ZHh@F`APFLJn@CbAFNAPDpBbAjULvCTjAuEVeBFCLEBEACK}CNq@J{@RyBx@}@j@a@?ECTg@ScIo@sRtCi@?W_@}KOaA@QGS}@JYIgAZ}Gr@o@kErOqKnA[@OFY~CwBd@n@~@zP@`C"],["Saint-Etienne-du-Rouvray","19","Les Provinces","yfklHkcvEl@S`@FJPP@LKDQ?MT_@ZW`@SxBy@j@O`AO|COBJD@DCBMdFUx@`NuATuEDiG^}DJDvBcCPECCaA"],["Saint-Etienne-du-Rouvray","20","Cèpes","w~jlHu{tEw@_Bm@_Z|DKhG_@tEEtAU`Cq@hAfHTz@Hf@CrBBD@FCJC@AbAXrMQBuBDQDSCa@BIDQCY@ID}@?IBiB@{F_Am@E"],["Saint-Etienne-du-Rouvray","21","Velay","qbilHy}uEBz@j@`Id@bQ_EzBOXUNcABs@TUA[MoCr@u@?w@Hc@t@]~@KNoAiAWC[@KGSAu@gAi@i@]UYMo@d@Ge@Y_N@cAEACK@GHEBsBIg@U{@iAgH|CuAPE~B_@bBQlAAjHFh@HlDdAd@Pj@\\NB"],["Saint-Etienne-du-Rouvray","22","Navarre","_~ilHmjvEZdCJzCqCd@mCnAqCv@y@aNfDW`AOj@OlAi@j@_@n@i@vEmEd@~AFh@D`AsEnA_AFGf@"],["Saint-Etienne-du-Rouvray","23","Cotoni","aajlHwrwEZC`BZPC~@Zr@Dz@NpDd@P?JDxC^n@Jd@Dl@JP?`@JrAL?xAQhCM\\UZEP]Tm@N_@Pk@JuAd@eB`Ag@^gEvDwElEo@h@k@^cBr@wATqALUkAqAcZEqB@QGOQ}BBIjDqA"],["Saint-Etienne-du-Rouvray","24","Sologne","k~ilHumvE~@GrEoAEaAGi@e@_BfEwDf@_@`Ai@Ln@h@bHDNDBf@K|@]t@QHDDJjAvQJjCMDOCk@]aCy@qA]i@IkHGmA@cBPK{C[eCMk@Ee@"],["Saint-Etienne-du-Rouvray","25","Folie","mailHopuEi@uNOoH~BR`@?t@LjCPR?FIHaGOgJCaA@uEBO?cCBQBEfAb@|AXh@BDvHHxBn@VBHOz@A`@Nv@CRQtF]fOQjIQjAEJWJKA[L[DIFO?IFs@I_@?{AK_@MGAOKq@OMI"],["Sotteville","1","Mortreuil","mktlHkhwEPMRE^@Vu@fEmCvCwAfC}@lHwA|@jFFXv@fF{BbAoA^GDCJARNl@x@~Ez@bG{AAwAQoA[aA[mAi@mAo@aBuAqAoAsAgByBsD"],["Sotteville","2","Les Marettes","wkslH{asE~@_CpCeUAg@LKNXhDdEjJzLrBdCJDP^fAvAf@l@j@^\\\\NRVl@\\j@LLv@d@NVmKvJiNdMu@v@aDvFGTJn@I\\kOgKn@sH`@iELgA`@cCJ_@`@cA"],["Sotteville","3","Mairie","enrlHugsEYbAEBM^IB_L}NmFuGMW@WIOm@YuFyGyA_B_@]fB}BrBoBRWvB_EtDoITe@`@m@l@k@p@e@fBaAv@[ZIX?@P`BpIbB~HfEhQ?TLz@b@fANPdCrElAhC_@f@KXkAxBu@|AaC@KG{@Cs@BKn@D~A"],["Sotteville","4","Léon Salva","egslHisqEFSdD_GdD_DrIwHpLyK^jAxFlK|GqSd@mAz@jAjC~D\\`@f@\\TXoIpk@eJoCkExSgb@uXSU"],["Sotteville","5","Pierre Mendès France","s`rlHqluEAZBtAdClRlCh@rXlT_Ihi@UYg@]]a@yJ{NiHuMqAiCeCsEEa@]{@O{@MQ{EkSoA}FqAuGQmAoANMNYJ}A|@kAx@u@iBb@m@d@c@HE\\GnBwA`@SVa@XQdBaB~@o@pAeBbBaB\\W^OzDg@zAH`Eg@LdCWFk@fByAtFWnA"],["Sotteville","6","Victor Bertel","auplHgivE`Bs@lE{A_BzKIBE|@gN~~@{GkFAIgAu@mMaKw@SuAUeCmREmALwCXwAxAsFj@aBTGIuAxE{AhE_BdFg@|AY`FE|Do@"],["Sotteville","7","Cimetière","}vqlHqqpEUkAjJ{n@^`@vBrBlAtAzBxBZ^bA`Av@|@Jg@ZgAl@j@h@yBs@k@vA_GoEwDoAoAIWE@CEAMKGs@y@i@e@_CwCtH_h@hBxC~CtFjBzA|I`Gl@lAXr@t@pAnBtDvEhIzBpDxAjCHVFf@uIvCsCjAsBl@{DtAi@_@qC~JyA~E_@tAANwIaAw@O}C|M{BxLk@a@g@n@a@r@k@g@gEmCCi@"],["Sotteville","8","Concorde","yuplHy{tEXfGbDItKgAvApc@IZHdBD`BGx@Fb@sCfBa@BS_@WSUIiGaEaBiA}AqA_DuFiByC|Fg`@JAFT"],["Sotteville","9","Maurice Blot","_oolHmnvExBL^~FlASNTp@~K_AJkERe@F_HdAyJtA]@aARyEr@c@Pe@Za@f@Yh@_@m@xEy[BM`@w@B]Ai@I{@As@n@[zA[^SjCWj@O|@Ep@U^@r@It@CjARj@ZlClBVdB?^"],["Sotteville","10","Guérin","ololH{bsE@NG?UHyCxAdB|MiAzAsCpBo@aA}GoLuBcEi@{@Cu@BMNU^WvQcL"],["Sotteville","11","Georges Bizet","w~nlHkqrEwMOo@p@eB}MxCyATIF?uCwN~A}@xGoEjCXjChd@_@|@"],["Sotteville","12","Toit Familial","a|nlHcprEV~D}@xEKBERmHGiJUEc@GW}AoCrCqBhA{An@q@vMNRVF^"],["Val de Reuil","1","Chaussée de Léry","}zwkHa}lFNz@`AHNTD`@h@j@X~@^BnASpCxF?\\j@dB\\|Bt@nCD|ATpAh@tAPfB`BzHN~AV~@`FqDtAs@pCaCDoA|@ZtBaBd@k@pAg@f@m@jA_AhC_BfA{@f@QdA_A`@YXpC~@g@pAaAz@g@f@C\\PrBEtBFhBPz@JXGTNn@@rA\\\\Bh@C^Pj@Od@@RQd@UCc@gAwHgAoFAuAMqAJgNCOKEaDLqAN}@Ua@Jc@FgC@gANy@AwDNcACa@@i@TsApAqAd@a@p@aBjAeCxBaBz@_A_FGSIG}@{F{@uE[YgClBgAb@eAfC\\~AeAv@z@vB}AVW?kBNg@rAm@rAg@\\u@r@c@c@gCf@q@iCKu@qDmAc@Cm@T}@v@"],["Val de Reuil","2","Payse","s`xkH{rjFHMrDaBrDoBfIeFjGoEfHyENa@tCcCz@WzKmIJ?Jb@vBfKfD`REL_IhHsA|@cIjG_Al@}QbQwDpAOCEM{AuLKKoIsBa@Q"],["Val de Reuil","3","Bachelière","gkwkHusiFZa@|@e@dA{@v^g[dIoG|@}@RYpIqH~CeC|EcEXSf@IdI`@@JFDD?VhF@pA?fCOzCMhA_@bCg@tBi@tAe@dAaA`BuAdBk@f@wHrGo@X[COLG`@MXY\\mCtBeMpKoEzDkMrK{EfEg@L]E_@s@cAoDeBkFi@yBqA}HUu@Qu@"],["Val de Reuil","4","Maigremont","o`rkHildF_PyCBMC[IOKEO@QX_ABoA[i@Yo@e@[g@AWIc@KQOI[?WTm@QwIuOcBgDaBkDm@eBa@}Ae@gCK}@Ge@K}BCaAAkAHiCFeA[KiBmAe@SbAuF~BuGS_@aDq@KYAaBKm@@yBIqA}@g@aDw@sBy@[g@E}@?aAC{@~@eK`@eBb@{AdC_IN]Ty@lE}MtGhDv@d@`Ax@Z\\j@p@jApBtFhKQvAcA~EmBlGfA~Bj@f@t@FLJHLFV@TCVF^v@bCnEzI~IpOl@z@`AbAh@ZbA^bANh@BhBCpBGdAZJXXVL@TEnCfFgAfDg@`C]xB_BlNGp@e@bDOpB"]];
+/* v4.21 / v56 — contours pour Mes territoires : simplifiés (écart d'un mètre au plus) puis écrits en « polyline »
+   (précision 1e-5 degré, environ 1 m) ; la même écriture des deux côtés. */
+function mtSimplify(P, eps) {
+  if (!Array.isArray(P) || P.length < 4) return (P || []).map(p => [+p[0], +p[1]]);
+  const lat0 = +P[0][0], kx = 111320 * Math.cos(lat0 * Math.PI / 180), ky = 110540;
+  const Q = P.map(p => [+p[1] * kx, +p[0] * ky]), n = Q.length;
+  const dist0 = i => Math.hypot(Q[i][0] - Q[0][0], Q[i][1] - Q[0][1]);
+  let far = 0;
+  for (let i = 1; i < n; i++) if (dist0(i) > dist0(far)) far = i;
+  const keep = new Uint8Array(n);
+  keep[0] = 1; keep[far] = 1;
+  const run = (a, b) => {
+    const st = [[a, b]];
+    while (st.length) {
+      const [s, e] = st.pop();
+      if (e - s < 2) continue;
+      const A = Q[s], B = Q[e % n], dx = B[0] - A[0], dy = B[1] - A[1], L = Math.hypot(dx, dy);
+      let best = -1, bi = -1;
+      for (let i = s + 1; i < e; i++) {
+        const d = L < 1e-9 ? Math.hypot(Q[i][0] - A[0], Q[i][1] - A[1]) : Math.abs(dy * (Q[i][0] - A[0]) - dx * (Q[i][1] - A[1])) / L;
+        if (d > best) { best = d; bi = i; }
+      }
+      if (best > eps) { keep[bi] = 1; st.push([s, bi], [bi, e]); }
+    }
+  };
+  if (far > 0) { run(0, far); run(far, n); }
+  return P.filter((p, i) => keep[i]).map(p => [+p[0], +p[1]]);
+}
+function mtEncode(P) {
+  let out = '', a = 0, b = 0;
+  const enc = v => {
+    v = v < 0 ? ~(v << 1) : (v << 1);
+    let s = '';
+    while (v >= 0x20) { s += String.fromCharCode((0x20 | (v & 0x1f)) + 63); v >>= 5; }
+    return s + String.fromCharCode(v + 63);
+  };
+  for (const p of P) {
+    const la = Math.round(+p[0] * 1e5), ln = Math.round(+p[1] * 1e5);
+    out += enc(la - a) + enc(ln - b);
+    a = la; b = ln;
+  }
+  return out;
+}
+function mtDecode(s) {
+  const out = [];
+  s = String(s || '');
+  let i = 0, a = 0, b = 0;
+  const dec = () => {
+    let r = 0, sh = 0, c;
+    do { c = s.charCodeAt(i++) - 63; r |= (c & 0x1f) << sh; sh += 5; } while (c >= 0x20 && i < s.length);
+    return (r & 1) ? ~(r >> 1) : (r >> 1);
+  };
+  while (i < s.length) { a += dec(); if (i >= s.length) break; b += dec(); out.push([a / 1e5, b / 1e5]); }
+  return out;
+}
+const LS_KEY = 'liste-data';
+const LS_PAL = ['#b9d7f5', '#e1bee7', '#c8e6c9', '#ffe0b2', '#b2ebf2', '#f8bbd0', '#d1c4e9', '#dcedc8'];
+let lsBusy = false, lsShown = [], lsMapObj = null, lsShape = null, lsCur = null, lv3 = null;
+function lsTopic() { return ASK_NTFY + 'liste'; }
+function lsColor(name) { let h = 0; const s = name || ''; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return LS_PAL[h % LS_PAL.length]; }
+function lsKey(g, n) { return String(g || '').trim().toLowerCase() + '|' + String(n || '').trim().toLowerCase(); }
+function lsLabel(t) { const n = String(t.number || '').trim(); return /n\s*[°º]/i.test(n) ? t.group + ' ' + n : t.group + ' n°' + n; }
+function lsDay(iso) { const a = String(iso || '').split('-'); return a.length === 3 ? a[2] + '/' + a[1] + '/' + a[0] : String(iso || ''); }
+function lsData() { try { const d = JSON.parse(localStorage.getItem(LS_KEY) || 'null'); return d && d.g && typeof d.g === 'object' ? d : null; } catch (e) { return null; } }
+function lsNum(t) { return parseInt(String(t.number).replace(/\D/g, ''), 10) || 0; }
+function lsItems() {
+  const base = new Map(MT_BASE.map(r => [lsKey(r[0], r[1]), r])), d = lsData(), out = [];
+  if (d) Object.keys(d.g).forEach(g => (Array.isArray(d.g[g]) ? d.g[g] : []).forEach(r => {
+    if (!Array.isArray(r)) return;
+    const k = lsKey(g, r[0]), b = base.get(k);
+    out.push({ key: k, group: g, number: String(r[0]), name: r[1] || '', s: r[2] ? 1 : 0, d: r[3] || '', poly: r.length > 4 ? String(r[4] || '') : (b ? b[3] : '') });
+  }));
+  else MT_BASE.forEach(r => out.push({ key: lsKey(r[0], r[1]), group: r[0], number: String(r[1]), name: r[2] || '', s: null, d: '', poly: r[3] }));
+  return out.sort((a, b) => a.group.localeCompare(b.group, 'fr') || lsNum(a) - lsNum(b) || a.number.localeCompare(b.number, 'fr', { numeric: true }));
+}
+function lsStatus(t) {
+  if (t.s === 1) return ['Attribué', 'busy'];
+  if (t.s === 0) return [t.d ? 'Rentré le ' + lsDay(t.d) : 'Disponible', 'free'];
+  return ['', ''];
+}
+function lsWhen() {
+  const d = lsData();
+  if (!d || !d.at) return '';
+  const t = new Date(d.at);
+  return 'Liste du ' + t.getDate() + ' ' + PG_MOIS[t.getMonth()] + ' à ' + String(t.getHours()).padStart(2, '0') + ':' + String(t.getMinutes()).padStart(2, '0') + '. Lecture seule : pour un territoire, envoie une demande.';
+}
+function lsSub() {
+  const town = document.getElementById('lsTown').value;
+  return (town || 'Tous') + ' · lecture seule';
+}
+function lsRender() {
+  const all = lsItems(), sel = document.getElementById('lsTown'), cur = sel.value;
+  const towns = [...new Set(all.map(t => t.group))].sort((a, b) => a.localeCompare(b, 'fr'));
+  sel.innerHTML = '<option value="">Toutes les villes</option>' + towns.map(g => '<option>' + pgEsc(g) + '</option>').join('');
+  sel.value = towns.indexOf(cur) >= 0 ? cur : '';
+  let items = all;
+  if (sel.value) items = items.filter(t => t.group === sel.value);
+  lsShown = items;
+  const has = !!lsData();
+  document.getElementById('lsNote').textContent = has ? lsWhen() : 'La liste du responsable n’est pas encore arrivée : elle arrive toute seule quand il ouvre Territoires.';
+  const box = document.getElementById('lsList');
+  if (!items.length) box.innerHTML = '<p class="empty">Aucun territoire.</p>';
+  else box.innerHTML = items.map((t, i) => {
+    const st = lsStatus(t);
+    return '<button type="button" class="row lsrow" data-i="' + i + '"><span class="badge" style="background:' + lsColor(t.group) + '">' + pgEsc(lsLabel(t)) + '</span>' +
+      '<span class="grow"><span class="place">- ' + pgEsc(t.name) + '</span>' +
+      (st[0] ? '<span class="lsst ' + st[1] + '">' + pgEsc(st[0]) + '</span>' : '') + '</span>' +
+      '<span class="lsnum">' + pgEsc(t.number) + '</span></button>';
+  }).join('') + '<p class="lscount">Enregistrement : ' + items.length + '</p>';
+  box.querySelectorAll('.lsrow').forEach(b => b.onclick = () => lsOpen(lsShown[+b.dataset.i]));
+  if (pgOn() === 'lsScreen') document.getElementById('sub').textContent = lsSub();
+}
+async function pullList() {
+  if (lsBusy) return false;
+  lsBusy = true;
+  try {
+    const msgs = await ntfyRead(lsTopic()), groups = new Map();
+    for (const m of msgs) {
+      const d = m.data;
+      if (!d || d.t !== 'liste' || !d.g || typeof d.d !== 'string' || !(d.n > 0) || !(d.i >= 0)) continue;
+      let g = groups.get(d.g);
+      if (!g) groups.set(d.g, g = { at: +d.at || 0, n: +d.n, parts: [] });
+      g.parts[d.i] = d.d;
+    }
+    let best = null;
+    for (const g of groups.values()) {
+      let full = true;
+      for (let i = 0; i < g.n; i++) if (typeof g.parts[i] !== 'string') { full = false; break; }
+      if (full && (!best || g.at > best.at)) best = g;
+    }
+    const cur = lsData();
+    if (!best || (cur && (cur.at || 0) >= best.at)) return false;
+    const data = JSON.parse(best.parts.slice(0, best.n).join(''));
+    if (!data || !data.g || typeof data.g !== 'object') return false;
+    if (!data.at) data.at = best.at;
+    localStorage.setItem(LS_KEY, JSON.stringify(data));
+    const on = pgOn();
+    if (on === 'lsScreen') lsRender();
+    if (on === 'lsView' && lsCur) { const t = lsItems().find(x => x.key === lsCur.key); if (t) lsInfo(t); }
+    if (on === 'lsCarte') lcRefresh();
+    return true;
+  } catch (e) {
+    return false;
+  } finally {
+    lsBusy = false;
+  }
+}
+/* v57 : la profondeur dans l'historique (liste ou Carte = 1, territoire = 2, demande = 3) */
+function lsDepth() { return (history.state && history.state.ls) || 0; }
+function lsGo() {
+  document.getElementById('lsTown').value = '';
+  try { history.pushState({ ls: 1, scr: 'list' }, ''); } catch (e) {}
+  show('lsScreen');
+  lsRender();
+  window.scrollTo(0, 0);
+  pullList();
+}
+function lsOpen(t) {
+  if (!t) return;
+  try { history.pushState({ ls: lsDepth() + 1, scr: 'view', key: t.key }, ''); } catch (e) {}
+  lsShowView(t);
+}
+function lsFit() {
+  const bar = document.querySelector('.appbar'), h = Math.max(320, window.innerHeight - (bar ? bar.offsetHeight : 64)) + 'px';
+  document.getElementById('lsView').style.height = h;
+  document.getElementById('lsCarte').style.height = h;
+  if (lsMapObj) lsMapObj.invalidateSize();
+  if (lcMap) lcMap.invalidateSize();
+}
+function lsInfo(t) {
+  lsCur = t;
+  const st = t.s === 1 ? 'Attribué' : t.s === 0 ? (t.d ? 'Disponible (rentré le ' + lsDay(t.d) + ')' : 'Disponible') : 'Pas encore connu';
+  const box = document.getElementById('lsInfo');
+  box.innerHTML = '<div class="lsline">Ville : <b>' + pgEsc(t.group) + '</b></div>' +
+    '<div class="lsline">Nom : <b>' + pgEsc(t.name || '—') + '</b></div>' +
+    '<div class="lsline">Statut : <b>' + pgEsc(st) + '</b></div>' +
+    (t.poly ? '' : '<div class="lsgone">Pas de contour pour ce territoire.</div>') +
+    (t.s === 1 ? '<div class="lsgone">Ce territoire est déjà attribué.</div>' : '<button type="button" class="gold lsask" id="lsAsk">Demander ce territoire</button>');
+  const b = document.getElementById('lsAsk');
+  if (b) b.onclick = () => lsAsk(t);
+  lsFit();
+}
+/* v57 — La liste des fonds (Clair, Rues, Standard, Sombre, Satellite, Hybride, Plan IGN, Photo IGN, et 3D), comme
+   dans Territoires, pour la carte d'un territoire en lecture seule et pour la Carte. Le choix est commun à ces deux
+   cartes ; la carte de ses propres territoires garde le sien. Un serveur qui ne répond pas (4 erreurs, ou rien au
+   bout de 12 secondes) : le même fond passe sur son serveur de secours, sans changer de nom. */
+function lmBaseId() {
+  let id = '';
+  try { id = localStorage.getItem('liste-map') || localStorage.getItem('procl-map') || ''; } catch (e) {}
+  return MAP_BASES.some(m => m.id === id) ? id : 'rues';
+}
+function lmBase(map, id, k, btn) {
+  const style = MAP_BASES.find(m => m.id === id) || MAP_BASES[1];
+  k = k || 0;
+  const src = style.src[Math.min(k, style.src.length - 1)];
+  try { localStorage.setItem('liste-map', style.id); } catch (e) {}
+  (map._lmBase || []).forEach(l => map.removeLayer(l));
+  const opt = { maxZoom: 22, maxNativeZoom: src.max, keepBuffer: 2, attribution: src.attr || OSM };
+  if (src.sub) opt.subdomains = src.sub;
+  if (style.cls) opt.className = style.cls;
+  const layers = [L.tileLayer(src.url, opt).addTo(map)];
+  (style.labels || []).forEach(u => layers.push(L.tileLayer(u, { maxZoom: 22, maxNativeZoom: 19, keepBuffer: 2 }).addTo(map)));
+  map._lmBase = layers;
+  map._lmBaseId = style.id;
+  map.getContainer().classList.toggle('fond-nuit', style.id === 'sombre');
+  const b = document.getElementById(btn);
+  if (b) b.textContent = style.label + ' ▾';
+  let fails = 0, loaded = 0, timer = null;
+  const layer0 = layers[0];
+  const giveUp = () => {
+    clearTimeout(timer);
+    if (loaded || map._lmBase !== layers || navigator.onLine === false) return;
+    if (k + 1 < style.src.length) lmBase(map, style.id, k + 1, btn);
+  };
+  layer0.on('tileloadstart', () => { if (!loaded && !timer) timer = setTimeout(giveUp, 12000); });
+  layer0.on('tileload', () => { if (!loaded++) clearTimeout(timer); });
+  layer0.on('tileerror', () => { fails += 1; if (fails === 4) giveUp(); });
+}
+function lmSheet(map, is3D, pick, flip3D) {
+  if (!map) return;
+  const box = document.getElementById('sheetBox');
+  box.innerHTML = MAP_BASES.map(m => '<button type="button" data-id="' + m.id + '">' + (m.id === map._lmBaseId ? '✓ ' : '') + m.label + '</button>').join('')
+    + '<button type="button" data-id="3d">' + (is3D ? '✓ ' : '') + '3D</button>';
+  box.querySelectorAll('button').forEach(b => b.onclick = () => {
+    document.getElementById('sheet').classList.remove('on');
+    if (b.dataset.id === '3d') flip3D(); else pick(b.dataset.id);
+  });
+  document.getElementById('sheet').classList.add('on');
+}
+function lsShowView(t) {
+  if (lv3) lvExit3D();
+  lsCur = t;
+  show('lsView');
+  lsInfo(t);
+  if (!lsMapObj) {
+    lsMapObj = L.map('lsMap', { zoomControl: true, attributionControl: true });
+    lsMapObj.zoomControl.setPosition('topright');
+  }
+  if (lsMapObj._lmBaseId !== lmBaseId()) lmBase(lsMapObj, lmBaseId(), 0, 'lsFond');
+  if (lsShape) { lsMapObj.removeLayer(lsShape); lsShape = null; }
+  const ring = t.poly ? mtDecode(t.poly) : [];
+  lsFit();
+  if (ring.length >= 3) {
+    lsShape = L.polygon(ring, { color: '#1e6fd9', weight: 4, opacity: 0.95, fillColor: '#1e6fd9', fillOpacity: 0.08 }).addTo(lsMapObj);
+    lsMapObj.fitBounds(lsShape.getBounds(), { padding: [24, 24] });
+  } else {
+    const same = lsItems().filter(x => x.group === t.group && x.poly).map(x => mtDecode(x.poly)).filter(r => r.length);
+    if (same.length) { const b = L.latLngBounds([].concat(...same)); lsMapObj.fitBounds(b, { padding: [24, 24] }); }
+    else lsMapObj.setView([49.44, 1.1], 12);
+  }
+  setTimeout(lsFit, 80);
+}
+/* 3D du territoire : le fond choisi au sol, les bâtiments en relief, le contour au sol ; 2D pour revenir */
+function lvEnter3D() {
+  if (lv3 || !lsMapObj) return;
+  const c = lsMapObj.getCenter(), ring = lsCur && lsCur.poly ? mtDecode(lsCur.poly) : [];
+  lv3 = make3D(document.querySelector('#lsView .lsmap'), {
+    center: [c.lat, c.lng], zoom: lsMapObj.getZoom(), minZoom: 12, maxZoom: 20,
+    base: MAP_BASES.find(m => m.id === lsMapObj._lmBaseId) || MAP_BASES[1],
+    rings: ring.length >= 3 ? [{ ring, color: '#1e6fd9', fillA: 0, lineW: 1.5, tint: '#e07b39' }] : [],
+    onExit: lvExit3D,
+    onHint: t => toast(t)
+  });
+  if (!lv3) { toast('La 3D n’est pas possible sur ce téléphone.'); return; }
+  document.getElementById('lsMap').style.visibility = 'hidden';
+}
+function lvExit3D() {
+  if (!lv3) return;
+  const v = lv3.getView();
+  lv3.destroy();
+  lv3 = null;
+  document.getElementById('lsMap').style.visibility = '';
+  if (lsMapObj) { try { lsMapObj.invalidateSize(); lsMapObj.setView(v.center, Math.min(22, Math.max(3, v.zoom)), { animate: false }); } catch (e) {} }
+}
+function lsAsk(t) {
+  const saved = localStorage.getItem('who-name') || '';
+  const who = document.getElementById('who');
+  if (saved && !who.value) who.value = saved;
+  const where = document.getElementById('where');
+  if (![...where.options].some(o => o.value === t.group)) where.add(new Option(t.group, t.group));
+  where.value = t.group;
+  document.getElementById('howmany').value = 1;
+  document.getElementById('why').value = 'Territoire souhaité : ' + lsLabel(t) + (t.name ? ' – ' + t.name : '');
+  try { history.pushState({ ls: lsDepth() + 1, scr: 'ask', key: t.key }, ''); } catch (e) {}
+  show('askScreen');
+  window.scrollTo(0, 0);
+}
+/* ===================== v57 — Carte : tous les territoires (lecture seule) =====================
+   Comme la Carte de Territoires (Tous les territoires) : chaque territoire avec sa couleur (jamais celle d'un voisin)
+   et son numéro, le choix de la ville, la liste des fonds et la 3D. Toucher un territoire le montre (son statut,
+   jamais qui l'a) ; « Ouvrir » l'ouvre en lecture seule, avec « Demander ce territoire ». Rien ne se modifie. */
+const LC_COLORS = ['#e53935', '#1e88e5', '#43a047', '#fb8c00', '#8e24aa', '#00acc1', '#7cb342', '#6d4c41', '#d81b60', '#3949ab', '#00897b', '#f4511e'];
+let lcMap = null, lcAll = [], lcList = [], lcLayers = new Map(), lcColors = new Map(), lcSel = null, lc3 = null, lcSig = '', lcFitted = false, lcBaseHint = '';
+const lcSpots = new Map();
+function lcHash(s) {
+  let h = 2166136261 >>> 0;
+  for (const c of String(s)) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; }
+  return h;
+}
+function lcNum(t) { return String(t.number || '').replace(/n\s*[°º]\s*/i, '').trim() || '?'; }
+/* point bien à l'intérieur du tracé, pour y poser le numéro (même pour un territoire en L ou en U) */
+function lcSpot(ring) {
+  const o = ring[0], k = Math.cos(o[0] * Math.PI / 180);
+  const P = ring.map(p => [(p[1] - o[1]) * 111320 * k, (p[0] - o[0]) * 110540]);
+  const inside = (x, y) => {
+    let n = false;
+    for (let i = 0, j = P.length - 1; i < P.length; j = i++) {
+      const a = P[i], b = P[j];
+      if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / ((b[1] - a[1]) || 1e-9) + a[0]) n = !n;
+    }
+    return n;
+  };
+  const edge = (x, y) => {
+    let d = Infinity;
+    for (let i = 0, j = P.length - 1; i < P.length; j = i++) {
+      const a = P[j], b = P[i], dx = b[0] - a[0], dy = b[1] - a[1], l2 = dx * dx + dy * dy;
+      const t = l2 ? Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / l2)) : 0;
+      d = Math.min(d, Math.hypot(x - a[0] - dx * t, y - a[1] - dy * t));
+    }
+    return d;
+  };
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  P.forEach(p => { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); });
+  let best = null;
+  const scan = (ax, ay, bx, by, n) => {
+    for (let i = 0; i <= n; i++) for (let j = 0; j <= n; j++) {
+      const x = ax + (bx - ax) * i / n, y = ay + (by - ay) * j / n;
+      if (!inside(x, y)) continue;
+      const d = edge(x, y);
+      if (!best || d > best.d) best = { x, y, d };
+    }
+  };
+  scan(x0, y0, x1, y1, 16);
+  if (best) {
+    const sx = (x1 - x0) / 16, sy = (y1 - y0) / 16;
+    scan(best.x - sx, best.y - sy, best.x + sx, best.y + sy, 8);
+  }
+  const q = best || { x: P.reduce((s, p) => s + p[0], 0) / P.length, y: P.reduce((s, p) => s + p[1], 0) / P.length };
+  return [o[0] + q.y / 110540, o[1] + q.x / (111320 * k)];
+}
+/* couleurs : chacun la sienne, et jamais la même que celle d'un voisin */
+function lcColorsOf(list) {
+  const pad = 0.0004;
+  const out = new Map();
+  list.forEach((a, i) => {
+    const used = new Set();
+    for (let j = 0; j < i; j++) {
+      const b = list[j];
+      if (a.box[0] - pad > b.box[2] || b.box[0] - pad > a.box[2] || a.box[1] - pad > b.box[3] || b.box[1] - pad > a.box[3]) continue;
+      used.add(out.get(b.t.key));
+    }
+    let c = lcHash((a.t.group || '') + '|' + (a.t.number || '')) % LC_COLORS.length;
+    for (let n = 0; n < LC_COLORS.length && used.has(c); n++) c = (c + 1) % LC_COLORS.length;
+    out.set(a.t.key, c);
+  });
+  return out;
+}
+function lcFind(key) { return lcAll.find(t => t.key === key) || null; }
+function lcStatus(t) {
+  if (t.s === 1) return 'Attribué';
+  if (t.s === 0) return t.d ? 'Disponible (rentré le ' + lsDay(t.d) + ')' : 'Disponible';
+  return 'Statut pas encore connu : la liste du responsable n’est pas encore arrivée.';
+}
+function lcGo() {
+  try { history.pushState({ ls: 1, scr: 'carte' }, ''); } catch (e) {}
+  lcShow();
+  window.scrollTo(0, 0);
+  pullList();
+}
+function lcShow() {
+  show('lsCarte');
+  lsFit();
+  if (!lcMap) {
+    const map = L.map('lcMap', { zoomControl: false, maxZoom: 22 });
+    L.control.zoom({ position: 'bottomright' }).addTo(map);
+    lcMap = map;
+    map.on('click', () => lcSelect(null));
+    const far = () => map.getContainer().classList.toggle('lc-far', map.getZoom() < 12);
+    map.on('zoomend', far);
+    map.whenReady(far);
+  }
+  if (lcMap._lmBaseId !== lmBaseId()) lmBase(lcMap, lmBaseId(), 0, 'lcFond');
+  lcRefresh();
+  setTimeout(lsFit, 80);
+}
+function lcRefresh() {
+  if (!lcMap) return;
+  const all = lsItems();
+  const list = all.map(t => {
+    const ring = t.poly ? mtDecode(t.poly) : [];
+    const box = [Infinity, Infinity, -Infinity, -Infinity];
+    ring.forEach(p => { box[0] = Math.min(box[0], p[0]); box[1] = Math.min(box[1], p[1]); box[2] = Math.max(box[2], p[0]); box[3] = Math.max(box[3], p[1]); });
+    return { t, ring, box };
+  }).filter(x => x.ring.length >= 3)
+    .sort((a, b) => String(a.t.group || '').localeCompare(String(b.t.group || ''), 'fr') || String(a.t.number || '').localeCompare(String(b.t.number || ''), 'fr', { numeric: true }));
+  lcAll = all;
+  const missing = all.length - list.length;
+  lcBaseHint = list.length
+    ? list.length + ' territoires sur la carte' + (missing ? ' · ' + missing + ' sans tracé' : '') + ' · touche un territoire'
+    : 'Aucun territoire n’a encore de tracé.';
+  const ville = document.getElementById('lcVille'), cur = ville.value;
+  const towns = [...new Set(all.map(t => t.group).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr'));
+  ville.innerHTML = '<option value="">Toutes les villes</option>' + towns.map(v => '<option value="' + pgEsc(v) + '">' + pgEsc(v) + '</option>').join('');
+  ville.value = towns.indexOf(cur) >= 0 ? cur : '';
+  const sig = list.map(x => x.t.key + '=' + x.t.poly).join('|');
+  if (sig !== lcSig) {
+    lcSig = sig;
+    lcLayers.forEach(v => { lcMap.removeLayer(v.poly); lcMap.removeLayer(v.num); });
+    lcLayers = new Map();
+    lcList = list;
+    lcColors = lcColorsOf(list);
+    list.forEach(x => {
+      const col = LC_COLORS[lcColors.get(x.t.key) || 0];
+      const poly = L.polygon(x.ring, { color: col, weight: 2, fillColor: col, fillOpacity: .16 }).addTo(lcMap);
+      let spot = lcSpots.get(x.t.poly);
+      if (!spot) { spot = lcSpot(x.ring); lcSpots.set(x.t.poly, spot); }
+      const num = L.marker(spot, {
+        icon: L.divIcon({ className: 'lcnum', html: '<span style="background:' + col + '">' + pgEsc(lcNum(x.t)) + '</span>', iconSize: [0, 0] }),
+        keyboard: false
+      }).addTo(lcMap);
+      const pick = ev => { L.DomEvent.stop(ev); lcSelect(lcFind(x.t.key)); };
+      poly.on('click', pick);
+      num.on('click', pick);
+      lcLayers.set(x.t.key, { poly, num, x });
+    });
+    if (lcSel && !lcLayers.has(lcSel)) lcSel = null;
+  }
+  if (!lcFitted) { lcFitted = true; lcFit(''); }
+  lcSelect(lcSel ? lcFind(lcSel) : null);
+}
+function lcFit(town) {
+  const sel = lcList.filter(x => !town || x.t.group === town);
+  if (!sel.length) { lcMap.setView([49.44, 1.1], 12); return; }
+  const b = L.latLngBounds([]);
+  sel.forEach(x => b.extend([[x.box[0], x.box[1]], [x.box[2], x.box[3]]]));
+  lcMap.fitBounds(b, { padding: [16, 16] });
+}
+/* une ville choisie : ses territoires ressortent, les autres s'effacent (leurs numéros aussi) */
+function lcPaint() {
+  const town = document.getElementById('lcVille').value;
+  lcLayers.forEach((v, key) => {
+    const off = !!town && v.x.t.group !== town;
+    v.poly.setStyle(off ? { opacity: .3, fillOpacity: .04, weight: 1.5 } : key === lcSel ? { opacity: 1, weight: 2, fillOpacity: .34 } : { opacity: 1, weight: 2, fillOpacity: .16 });
+    const el = v.num.getElement();
+    if (el) el.classList.toggle('lc-dim', off);
+  });
+  if (lc3) lc3.setRings(lc3DRings());
+}
+function lcSelect(t) {
+  lcSel = t ? t.key : null;
+  lcPaint();
+  if (t && lcLayers.get(t.key)) lcLayers.get(t.key).poly.bringToFront();
+  const label = document.getElementById('lcLabel');
+  label.hidden = !t;
+  label.textContent = t ? lsLabel(t) + (t.name ? ' — ' + t.name : '') : '';
+  document.getElementById('lcActs').hidden = !t;
+  document.getElementById('lcHint').textContent = t ? lcStatus(t) : lcBaseHint;
+}
+/* ville choisie sans aucun tracé : on le dit sous la carte */
+function lcUntraced() {
+  const town = document.getElementById('lcVille').value;
+  if (!town || lcSel || lcList.some(x => x.t.group === town)) return;
+  const n = lcAll.filter(t => t.group === town).length;
+  document.getElementById('lcHint').textContent = town + ' : pas encore de tracé (' + n + ' territoire' + (n > 1 ? 's' : '') + ').';
+}
+/* 3D (dans la liste des fonds) : mêmes couleurs, mêmes numéros ; toucher un territoire le choisit */
+function lc3DRings() {
+  const town = document.getElementById('lcVille').value;
+  return lcList.map(x => {
+    const col = LC_COLORS[lcColors.get(x.t.key) || 0], off = !!town && x.t.group !== town, sel = x.t.key === lcSel;
+    const ll = lcLayers.get(x.t.key).num.getLatLng();
+    return { ring: x.ring, color: col, fill: col, fillA: off ? .04 : sel ? .34 : .16, lineA: off ? .3 : 1, lineW: off ? .9 : sel ? 2 : 1.3, tint: col, label: lcNum(x.t), spot: [ll.lat, ll.lng], dim: off };
+  });
+}
+function lc3Fit(town) {
+  const sel = lcList.filter(x => !town || x.t.group === town);
+  if (!sel.length) { lc3.jump([49.44, 1.1], 12); return; }
+  const b = L.latLngBounds([]);
+  sel.forEach(x => b.extend([[x.box[0], x.box[1]], [x.box[2], x.box[3]]]));
+  const c = b.getCenter();
+  lc3.jump([c.lat, c.lng], lcMap.getBoundsZoom(b, false, L.point(32, 32)));
+}
+function lcEnter3D() {
+  if (lc3 || !lcMap) return;
+  const c = lcMap.getCenter();
+  lc3 = make3D(document.querySelector('#lsCarte .lcmap'), {
+    center: [c.lat, c.lng], zoom: lcMap.getZoom(), minZoom: 9, maxZoom: 20,
+    base: MAP_BASES.find(m => m.id === lcMap._lmBaseId) || MAP_BASES[1], rings: lc3DRings(),
+    onTap: ll => {
+      let best = null;
+      lcList.forEach(x => {
+        if (ll[0] < x.box[0] || ll[0] > x.box[2] || ll[1] < x.box[1] || ll[1] > x.box[3] || !v3dInRing(ll, x.ring)) return;
+        const a = (x.box[2] - x.box[0]) * (x.box[3] - x.box[1]);
+        if (!best || a < best.a) best = { x, a };
+      });
+      lcSelect(best ? lcFind(best.x.t.key) : null);
+    },
+    onExit: lcExit3D,
+    onHint: t => { document.getElementById('lcHint').textContent = t; }
+  });
+  if (!lc3) { document.getElementById('lcHint').textContent = 'La 3D n’est pas possible sur ce téléphone.'; return; }
+  document.getElementById('lcMap').style.visibility = 'hidden';
+}
+function lcExit3D() {
+  if (!lc3) return;
+  const v = lc3.getView();
+  lc3.destroy();
+  lc3 = null;
+  document.getElementById('lcMap').style.visibility = '';
+  try { lcMap.invalidateSize(); lcMap.setView(v.center, Math.max(3, Math.min(22, v.zoom)), { animate: false }); } catch (e) {}
+  const t = lcSel ? lcFind(lcSel) : null;
+  document.getElementById('lcHint').textContent = t ? lcStatus(t) : lcBaseHint;
+}
+/* l'écran où l'on est (pour le retour du téléphone quand la liste des fonds est ouverte) */
+let lsHere = null;
+const lsShowPrev = show;
+show = function (id) {
+  if (id !== 'lsView' && lv3) lvExit3D();
+  if (id !== 'lsCarte' && lc3) lcExit3D();
+  if (id === 'home' && history.state && history.state.ls) { const d = history.state.ls; try { history.go(-d); } catch (e) {} }
+  lsShowPrev(id);
+  if (id === 'lsScreen') {
+    document.getElementById('back').hidden = false;
+    document.getElementById('title').textContent = 'Territoires';
+    document.getElementById('sub').textContent = lsSub();
+  } else if (id === 'lsView') {
+    document.getElementById('back').hidden = false;
+    document.getElementById('title').textContent = lsCur ? lsLabel(lsCur) : 'Territoire';
+    document.getElementById('sub').textContent = 'Lecture seule';
+  } else if (id === 'lsCarte') {
+    document.getElementById('back').hidden = false;
+    document.getElementById('title').textContent = 'Carte';
+    document.getElementById('sub').textContent = 'Tous les territoires · lecture seule';
+  }
+  lsHere = (id === 'lsScreen' || id === 'lsView' || id === 'lsCarte') && history.state && history.state.ls ? history.state : null;
+};
+window.addEventListener('popstate', e => {
+  const st = e.state || {}, on = pgOn(), sheet = document.getElementById('sheet');
+  /* liste des fonds ouverte sur une de ces cartes : le retour la ferme seulement, on reste sur la carte */
+  if (sheet.classList.contains('on') && (on === 'lsView' || on === 'lsCarte') && lsHere) {
+    sheet.classList.remove('on');
+    try { history.pushState(lsHere, ''); } catch (err) {}
+    return;
+  }
+  if (st.ls || on === 'lsScreen' || on === 'lsView' || on === 'lsCarte') sheet.classList.remove('on');
+  if (st.ls && st.scr === 'list') { show('lsScreen'); lsRender(); return; }
+  if (st.ls && st.scr === 'carte') { lcShow(); return; }
+  if (st.ls && st.scr === 'view') { const t = lsItems().find(x => x.key === st.key); if (t) lsShowView(t); else show('home'); return; }
+  if (st.ls && st.scr === 'ask') { show('askScreen'); return; }
+  if (on === 'lsScreen' || on === 'lsView' || on === 'lsCarte') show('home');
+});
+(function () {
+  const btn = document.getElementById('back'), prev = btn.onclick;
+  btn.onclick = e => {
+    const on = pgOn();
+    if ((on === 'lsScreen' || on === 'lsView' || on === 'lsCarte' || on === 'askScreen') && history.state && history.state.ls) { history.back(); return; }
+    if (on === 'lsScreen' || on === 'lsView' || on === 'lsCarte') { show('home'); return; }
+    if (prev) prev.call(btn, e);
+  };
+})();
+document.getElementById('lsAllBtn').onclick = () => lsGo();
+document.getElementById('lsMapBtn').onclick = () => lcGo();
+document.getElementById('lsTown').onchange = () => { lsRender(); window.scrollTo(0, 0); };
+document.getElementById('lsFond').onclick = () => lmSheet(lsMapObj, !!lv3,
+  id => { lmBase(lsMapObj, id, 0, 'lsFond'); if (lv3) lv3.setBase(MAP_BASES.find(m => m.id === lsMapObj._lmBaseId) || MAP_BASES[1]); },
+  () => { if (lv3) lvExit3D(); else lvEnter3D(); });
+document.getElementById('lcFond').onclick = () => lmSheet(lcMap, !!lc3,
+  id => { lmBase(lcMap, id, 0, 'lcFond'); if (lc3) lc3.setBase(MAP_BASES.find(m => m.id === lcMap._lmBaseId) || MAP_BASES[1]); },
+  () => { if (lc3) lcExit3D(); else lcEnter3D(); });
+document.getElementById('lcVille').onchange = () => {
+  const town = document.getElementById('lcVille').value;
+  lcFit(town);
+  lcPaint();
+  if (lc3) lc3Fit(town);
+  document.getElementById('lcHint').textContent = lcBaseHint;
+  lcUntraced();
+};
+document.getElementById('lcOpen').onclick = () => { const t = lcSel ? lcFind(lcSel) : null; if (t) lsOpen(t); };
+window.addEventListener('resize', () => { const on = pgOn(); if (on === 'lsView' || on === 'lsCarte') lsFit(); });
+setTimeout(pullList, 4000);
+setInterval(pullList, 10 * 60 * 1000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) pullList(); });
 </script>
 </body>
 </html>
