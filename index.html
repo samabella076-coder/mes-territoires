@@ -354,6 +354,10 @@ body.fs .msroute { top:calc(66px + env(safe-area-inset-top)); }
 /* v56 — Territoires et Non attribution (lecture seule) */
 .lsbtns { display:flex; gap:10px; }
 .lsbtns button { flex:1; }
+/* v66 — accueil : Drive | Mémoire interne côte à côte, « Demander un territoire » en vert */
+.impbtns { display:flex; gap:10px; }
+.impbtns button { flex:1; min-width:0; }
+.vert { background:#1b873f; color:#fff; }
 .lstop { padding:12px 16px 2px; }
 .lstop select { width:100%; background:#2c2c2c; color:#fff; border:0; border-radius:10px; padding:12px 14px; min-height:46px; font-size:16px; }
 .lsnote { margin:8px 16px 6px; color:var(--muted); font-size:13px; line-height:1.4; }
@@ -409,6 +413,20 @@ body.fs .msroute { top:calc(66px + env(safe-area-inset-top)); }
 #navMute { flex:none; align-self:flex-start; width:40px; height:40px; min-height:0; padding:0; border:0; border-radius:20px; background:rgba(0,0,0,.25); color:#fff; font-size:18px; }
 #mapWrap.nav .msearch, #mapWrap.nav .msroute { display:none !important; }
 #mapScreen.en3d .navtop { display:none !important; }
+/* v63 — raccourci de l'accueil : thème du prochain discours public, en kabyle et en français */
+.talk { display:block; margin:4px 16px 14px; border:1px solid rgba(132,153,201,.38); border-radius:16px; overflow:hidden; color:#fff;
+  background:linear-gradient(155deg, #24324f 0%, #19233a 48%, #10141f 100%); box-shadow:0 8px 22px rgba(0,0,0,.5); }
+.talk[hidden] { display:none; }
+.talk-top { display:flex; align-items:center; gap:10px; padding:11px 14px 11px 12px; background:rgba(92,113,158,.32); border-bottom:1px solid rgba(132,153,201,.22); }
+.talk-ico { flex:none; width:30px; height:30px; border-radius:50%; background:#5c719e; display:flex; align-items:center; justify-content:center; box-shadow:0 0 0 3px rgba(92,113,158,.28); }
+.talk-ico svg { width:17px; height:17px; display:block; }
+.talk-kind { flex:1; min-width:0; font-size:13px; font-weight:700; letter-spacing:1.1px; text-transform:uppercase; color:#cdd7ef; }
+.talk-date { flex:none; font-size:14px; font-weight:600; color:var(--gold); white-space:nowrap; }
+.talk-body { display:block; padding:14px 16px 16px; }
+.talk-lang { display:inline-block; margin-bottom:6px; padding:2px 8px; border-radius:20px; background:rgba(143,163,207,.16); font-size:11px; font-weight:700; letter-spacing:1.2px; text-transform:uppercase; color:#a9bbe2; }
+.talk-kab { display:block; font-size:17px; font-weight:400; line-height:1.32; color:#d9dde8; overflow-wrap:anywhere; }
+.talk-sep { display:block; height:1px; margin:14px 0 12px; background:linear-gradient(90deg, rgba(230,179,37,.55), rgba(255,255,255,.06) 70%); }
+.talk-fr { display:block; font-size:17px; line-height:1.4; color:#d9dde8; overflow-wrap:anywhere; }
 </style>
 </head>
 <body>
@@ -424,12 +442,11 @@ body.fs .msroute { top:calc(66px + env(safe-area-inset-top)); }
 </div>
 <section class="screen on" id="home">
   <div class="actions">
-    <button type="button" class="gold" id="fromDrive">Importer depuis Drive</button>
-    <button type="button" class="gold" id="fromMemory">Importer depuis la mémoire interne</button>
-    <button type="button" class="ghost" id="ask">Demander un territoire</button>
+    <div class="impbtns"><button type="button" class="gold" id="fromDrive">Drive</button><button type="button" class="gold" id="fromMemory">Mémoire interne</button></div>
+    <button type="button" class="vert" id="ask">Demander un territoire</button>
     <div class="lsbtns"><button type="button" class="ghost" id="lsAllBtn">Territoires</button><button type="button" class="ghost" id="lsMapBtn">Carte</button></div>
   </div>
-  <p class="note" id="mine">Demande un territoire, ou importe le fichier reçu.</p>
+  <div class="talk" id="talk" hidden></div>
   <p class="iphone" id="iphone" hidden>Sur iPhone : touche <strong>Partager</strong>, puis <strong>Sur l’écran d’accueil</strong>. L’icône s’ouvre comme une application. Les territoires arrivent ici.</p>
   <div id="list"></div>
   <input id="file" type="file" accept="*/*" hidden>
@@ -962,9 +979,16 @@ function render() {
     return;
   }
   box.innerHTML = rows.map((t, i) =>
-    '<button type="button" class="row" data-i="' + i + '"><span class="badge">' + esc(t.group || 'Donné') + '<br>n°' + esc(t.number || '–') + '</span><span class="grow"><span class="place">' + esc(t.name || 'Territoire') + '</span><span class="when">Donné pour une proclamation</span></span></button>'
+    '<button type="button" class="row" data-i="' + i + '"><span class="badge">' + esc(t.group || 'Donné') + '<br>n°' + esc(t.number || '–') + '</span><span class="grow"><span class="place">' + esc(t.name || 'Territoire') + '</span><span class="when">' + esc(rowWhen(t)) + '</span></span></button>'
   ).join('');
   box.querySelectorAll('.row').forEach(b => b.onclick = () => openItem(rows[+b.dataset.i]));
+}
+/* v67 — la date de réception à la place de « Donné pour une proclamation » (sans date notée : l'ancien texte) */
+function rowWhen(t) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String((t && t.recu) || ''));
+  if (!m) return 'Donné pour une proclamation';
+  const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+  return 'Reçu le ' + (+m[3] === 1 ? '1er' : String(+m[3])) + ' ' + MOIS[+m[2] - 1] + ' ' + m[1];
 }
 function esc(s) { return String(s).replace(/[&<>"]/g, c => ({'&':'&','<':'<','>':'>','"':'"'}[c])); }
 async function openItem(t) {
@@ -5122,6 +5146,23 @@ function accept(data) {
   if (t.plan) putPlan(key, t.plan).then(done).catch(done);
   else done();
 }
+/* v67 — quand un territoire est reçu (envoi de Préposé ou import), on note le jour, pour l'afficher dans la liste ;
+   la réception elle-même ne change pas */
+const acceptV66 = accept;
+accept = function (data) {
+  acceptV66(data);
+  try {
+    const t = data && data.kind === 'proclamation' && !Array.isArray(data.territories) ? data.territory : null;
+    if (!t) return;
+    const key = (t.group || '') + '|' + (t.number || '');
+    const row = rows.find(r => rowKey(r) === key);
+    if (!row) return;
+    const d = new Date();
+    row.recu = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    save();
+    render();
+  } catch (e) {}
+};
 document.getElementById('done').onclick = () => {
   if (!opened) return;
   document.getElementById('doneText').textContent = 'Tu rends ' + label(opened) + '.';
@@ -5365,7 +5406,9 @@ function pgWeekend(data, wk) {
   const N = i => pgName(data, i);
   let h = '<div class="pdate">' + pgEsc(pgLong(w.d)) + '</div>' + pgPill(w.no) + pgCard('Président', [N(w.pr)]);
   if (w.ca) h += '<div class="pcard"><div class="plab">Cantique ' + pgEsc(w.ca) + '</div></div>';
-  const dp = (w.th ? '<div class="pcard"><div class="ptitle">' + pgEsc(w.th) + '</div></div>' : '') + pgCard('Orateur', [N(w.or)]);
+  /* v62 : thèmes du discours en kabyle et en français (Préposé v4.24), sous le discours public */
+  const dp = (w.th ? '<div class="pcard"><div class="ptitle">' + pgEsc(w.th) + '</div></div>' : '')
+    + pgCard('Thème du discours kabyle', [w.tk]) + pgCard('Thème du discours français', [w.tf]) + pgCard('Orateur', [N(w.or)]);
   if (dp) h += pgBar('discours', 'Discours public') + dp;
   const tg = pgCard('Conducteur', [N(w.co)]) + pgCard('Lecteur', [N(w.le)]) + pgCard('Prière de conclusion', [N(w.p)]);
   if (tg) h += pgBar('etude', 'Étude de la Tour de Garde') + tg;
@@ -5504,6 +5547,47 @@ document.getElementById('pgDate').onchange = e => { if (e.target.value) { pgDay 
     pgRender();
   }, { passive: true });
 })();
+
+/* ===================== v63 — raccourci : thème du prochain discours public =====================
+   Sur l'accueil, à la place du message « Demande un territoire… » : le thème du discours de la réunion de week-end, en
+   kabyle et en français (envoyés avec le programme par Préposé). On montre la réunion du jour ou la prochaine : le
+   lendemain de la réunion (le dimanche), c'est celle de la semaine suivante. Sans thème pour cette réunion, rien ne
+   s'affiche. Il ne fait qu'afficher : le toucher n'ouvre rien. */
+const TALK_ICO = '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2.8" width="6" height="11.2" rx="3"/><path d="M5.6 10.8a6.4 6.4 0 0 0 12.8 0M12 17.2v3.6M8.6 20.8h6.8"/></svg>';
+function talkNext() {
+  const data = pgData();
+  if (!data) return null;
+  const today = pgIso(new Date());
+  let best = null;
+  (data.wk || []).forEach(w => { const e = w && w.e; if (e && typeof e.d === 'string' && e.d >= today && (!best || e.d < best.d)) best = e; });
+  return best;
+}
+function talkWhen(iso) {
+  const t = new Date(), d = pgDate(iso), n = Math.round((d - new Date(t.getFullYear(), t.getMonth(), t.getDate())) / 86400000);
+  if (n === 0) return 'Aujourd’hui';
+  if (n === 1) return 'Demain';
+  return PG_JOURS[d.getDay()] + ' ' + d.getDate() + ' ' + PG_MOIS[d.getMonth()];
+}
+function talkRender() {
+  const el = document.getElementById('talk');
+  if (!el) return;
+  const e = talkNext();
+  const kab = e ? String(e.tk || '').trim() : '', fr = e ? String(e.tf || '').trim() : '';
+  if (!kab && !fr) { el.hidden = true; el.innerHTML = ''; el.dataset.d = ''; return; }
+  el.innerHTML = '<span class="talk-top"><span class="talk-ico">' + TALK_ICO + '</span><span class="talk-kind">Discours public</span><span class="talk-date">' + pgEsc(talkWhen(e.d)) + '</span></span>'
+    + '<span class="talk-body">'
+    + (kab ? '<span class="talk-lang">Kabyle</span><span class="talk-kab" lang="kab">' + pgEsc(kab) + '</span>' : '')
+    + (kab && fr ? '<span class="talk-sep"></span>' : '')
+    + (fr ? '<span class="talk-lang">Français</span><span class="talk-fr" lang="fr">' + pgEsc(fr) + '</span>' : '')
+    + '</span>';
+  el.dataset.d = e.d;
+  el.hidden = false;
+}
+const talkRefreshBase = pgRefresh;
+pgRefresh = function () { talkRefreshBase(); talkRender(); };
+document.addEventListener('visibilitychange', () => { if (!document.hidden) talkRender(); });
+setInterval(() => { if (!document.hidden) talkRender(); }, 5 * 60 * 1000);
+talkRender();
 
 /* ===================== v44 — Tableau d'affichage (envoyé par Territoires) =====================
    Général, Programmes, Événements : chaque document (ses pages en images) avec son titre et sa date, comme l'appli
